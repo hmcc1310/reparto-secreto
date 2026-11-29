@@ -189,6 +189,7 @@ body.has-timer #lang { top: 66px; }
 @media (prefers-reduced-motion: reduce) { .countdown b { animation: none; } }
 .botnote { background: var(--ink-soft); border-radius: 8px; padding: 8px 12px; font-size: .88rem; margin: 0; width: 100%; }
 a.btn { display: inline-block; text-decoration: none; color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-weight: 600; font-size: .88rem; background: var(--surface); white-space: nowrap; }
+.otherGame { display: block; text-align: center; padding: 12px; border: 1px dashed var(--line); border-radius: var(--r); color: var(--fg); text-decoration: none; }
 .names { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
 .names button { padding: 12px 10px; font-weight: 600; overflow-wrap: anywhere; }
 .sumbar { position: sticky; bottom: 10px; z-index: 5; background: var(--surface); border: 1px solid var(--fg); border-radius: var(--r); box-shadow: 0 6px 24px rgba(0,0,0,.18); }
@@ -987,7 +988,7 @@ Object.entries(MORE_COND).forEach(([k, c]) => { EN_COND[k] = c.en; });
     "Elige a un jugador": "Choose a player", "Elige a dos jugadores distintos": "Choose two different players", "Intercambiaron cartas": "They traded cards", "Ahora eres el líder": "You're the leader now", "Cambiaron de cuarto": "They switched rooms",
     "Es inmune: atrapa a otro": "They're immune: grab someone else", "Era inmune: sales tú solo": "They were immune: you leave alone", "Los dos salen del juego": "Both of you leave the game",
     "Dar mi carta (Informante o Juez)": "Give my card (Informer or Judge)", "Dar tu carta: solo funciona si quien escribe el código es Informante o Juez.": "Give your card: it only works if whoever types the code is an Informer or Judge.",
-    "No se pudo: solo el Juez, o el Informante del color contrario, puede recibir esa carta.": "It didn't work: only the Judge, or the Informer of the opposite color, can receive that card.", "Te quedaste con su carta.": "You kept their card.", "Saliste del juego": "You left the game", "🤖 Simulador": "🤖 Simulator", "Para probar sin gente: agrega jugadores de mentira. Para la página son jugadores normales (reciben carta, cuarto, pueden ser líderes o rehenes). Con «Jugar como» abres una pestaña viendo lo que ve ese jugador y haces lo que haría él.": "To test without people: add fake players. For the page they're normal players (they get a card, a room, can be leaders or hostages). With “Play as” you open a tab seeing what that player sees and do what they would do.",
+    "No se pudo: solo el Juez, o el Informante del color contrario, puede recibir esa carta.": "It didn't work: only the Judge, or the Informer of the opposite color, can receive that card.", "Te quedaste con su carta.": "You kept their card.", "Saliste del juego": "You left the game", "🕵️ Otro juego:": "🕵️ Another game:", "🤖 Simulador": "🤖 Simulator", "Para probar sin gente: agrega jugadores de mentira. Para la página son jugadores normales (reciben carta, cuarto, pueden ser líderes o rehenes). Con «Jugar como» abres una pestaña viendo lo que ve ese jugador y haces lo que haría él.": "To test without people: add fake players. For the page they're normal players (they get a card, a room, can be leaders or hostages). With “Play as” you open a tab seeing what that player sees and do what they would do.",
     "Agregar bots": "Add bots", "Quitar todos los bots": "Remove all bots", "Piloto automático: los bots que no controles eligen rehenes cuando se acaba el tiempo, aceptan el liderazgo y responden sus preguntas del final": "Autopilot: bots you don't control pick hostages when time runs out, accept leadership and answer their end questions",
     "Jugar como": "Play as", "Sin cuarto": "No room", "¿Quitar todos los bots?": "Remove all bots?", "Se borran todos los jugadores de prueba de esta partida.": "All test players in this game are deleted.", "Sí, quitar": "Yes, remove", "Bots quitados": "Bots removed",
     "Estás jugando como": "You're playing as", "(simulador). Cambia de pestaña para volver a tu panel o a otro jugador.": "(simulator). Switch tabs to go back to your panel or another player.", "Toca una carta para ver qué hace.": "Tap a card to see what it does.", "👑 Nuevo líder": "👑 New leader", "ahora es líder del Cuarto 1.": "is now leader of Room 1.", "ahora es líder del Cuarto 2.": "is now leader of Room 2.", "Esperando acción de:": "Waiting for action from:", "En cuanto respondan, a todos les sale la cuenta regresiva y el resultado.": "As soon as they answer, everyone gets the countdown and the result.", "Calculando el resultado…": "Calculating the result…", "Revelando el resultado": "Revealing the result", "Revelar ya, sin esperar": "Reveal now, without waiting", "Revelar a todo el cuarto": "Reveal to the whole room", "Dejar de revelar a todos": "Stop revealing to everyone", "Tu carta ya se ve en el panel del cuarto": "Your card now shows in the room panel",
@@ -1190,7 +1191,7 @@ async function isBoss(pin) {
   try { const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("reparto:" + pin)); return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, "0")).join("") === BOSS_HASH; } catch (e) { return false; }
 }
 // ---------- aviso de versión nueva ----------
-const APP_VERSION = 31;
+const APP_VERSION = 32;
 async function checkVersion() {
   try {
     const t = await (await fetch(location.pathname + "?v=" + Date.now(), { cache: "no-store" })).text();
@@ -1319,6 +1320,7 @@ function home(msg) {
         <p class="err" id="rErr"></p>
       </details>
     </div>
+    <a class="otherGame" href="misiones/">🕵️ Otro juego: <b>Secret Missions</b> →</a>
   </div>`;
   const bp = $("#backPlayer"); if (bp) bp.onclick = () => go(playerView);
   const bh = $("#backHost"); if (bh) bh.onclick = () => go(hostLobby);

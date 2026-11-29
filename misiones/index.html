@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Secret Missions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Mono:wght@500;700&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<script>
+/* Misma configuración de Firebase que Reparto Secreto (las partidas se guardan como games/SM-<código>). */
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBSmWApUHNa28tAqxZ5pS3XlkRoJ0sI9CY",
+  authDomain: "r1b-94a8f.firebaseapp.com",
+  projectId: "r1b-94a8f",
+  storageBucket: "r1b-94a8f.firebasestorage.app",
+  messagingSenderId: "840536177555",
+  appId: "1:840536177555:web:f334ed0ec2269f4e0e8666"
+};
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root { --bg: #0b0d10; --surface: #14181e; --surface2: #1b2028; --line: #2a313b; --fg: #e9edf2; --muted: #8d97a5; --acc: #e3b341; --red: #e5484d; --ok: #3fb97a; --coop: #4c8dff; --spec: #b46cff;
+  --display: "Special Elite", "Courier New", monospace; --body: "IBM Plex Sans", system-ui, -apple-system, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace; --r: 10px; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg) repeating-linear-gradient(0deg, transparent 0 3px, rgba(255,255,255,.012) 3px 4px); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.5;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+a { color: var(--acc); }
+.narrow { max-width: 520px; margin: 0 auto; display: grid; gap: 16px; }
+.brand { display: grid; gap: 4px; padding: 6px 0 4px; border-bottom: 2px dashed var(--line); }
+h1 { font-family: var(--display); font-size: clamp(2.2rem, 11vw, 3.2rem); margin: 0; line-height: 1; letter-spacing: .02em; }
+h2 { font-family: var(--display); font-size: 1.25rem; margin: 0; letter-spacing: .02em; }
+h3 { margin: 4px 0 0; font-size: 1.05rem; }
+.eyebrow { font-family: var(--mono); font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: var(--acc); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.panel.coop { border-color: var(--coop); } .panel.spec { border-color: var(--spec); }
+.phead, .topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.grid { display: grid; gap: 10px; }
+label { display: grid; gap: 6px; font-size: .9rem; color: var(--muted); }
+input, select, textarea { font: inherit; color: var(--fg); background: var(--surface2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; width: 100%; min-width: 0; }
+input.code { font-family: var(--mono); font-size: 2rem; letter-spacing: .3em; text-align: center; text-transform: uppercase; }
+button, a.btn { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--surface2); color: var(--fg); padding: 10px 14px; font-weight: 600; text-decoration: none; display: inline-block; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+button.primary { background: var(--acc); color: #111; border-color: var(--acc); }
+button.danger { background: transparent; color: var(--red); border-color: var(--red); }
+button.ghost { background: transparent; border-color: transparent; color: var(--muted); padding: 6px 8px; }
+button.wide { width: 100%; } .small { font-size: .82rem; } button.small, a.btn.small { padding: 6px 10px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .row.end { justify-content: flex-end; }
+.row > select { flex: 1 1 140px; width: auto; }
+.muted { color: var(--muted); } .center { text-align: center; } .err { color: var(--red); margin: 0; min-height: 1em; font-size: .9rem; }
+.demo, .botnote { background: var(--surface2); border-radius: 8px; padding: 8px 12px; font-size: .86rem; color: var(--muted); margin: 0; }
+.check { display: flex; gap: 10px; align-items: flex-start; color: var(--fg); } .check input { width: auto; margin-top: 4px; }
+.names { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .tabs button.on { background: var(--acc); color: #111; border-color: var(--acc); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .stats > div { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; text-align: center; display: grid; }
+.stats b { font-family: var(--mono); font-size: 1.6rem; color: var(--acc); } .stats span { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.mcard { background: #f1e7cf; color: #2a2418; border-radius: 6px; padding: 14px; position: relative; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+.mcard h3 { font-family: var(--display); font-size: 1.35rem; margin: 6px 0; } .mcard .obj { font-size: 1.02rem; margin: 6px 0; } .mcard .meta { font-size: .8rem; color: #5b5240; margin: 6px 0 0; }
+.mcard .partners, .mcard .role { margin: 4px 0; font-size: .95rem; }
+.mhead { display: flex; justify-content: space-between; align-items: center; } .mcard .pts { font-family: var(--mono); font-weight: 700; }
+.stamp { font-family: var(--mono); font-size: .7rem; letter-spacing: .14em; text-transform: uppercase; border: 2px solid #b3261e; color: #b3261e; padding: 2px 8px; border-radius: 4px; transform: rotate(-2deg); display: inline-block; }
+.mcard.coop .stamp { border-color: #1f4fbf; color: #1f4fbf; } .mcard.spec .stamp { border-color: #6b2fb3; color: #6b2fb3; }
+.timer { font-family: var(--mono); font-size: 1.3rem; color: var(--acc); }
+.pending { color: var(--acc); margin: 0; font-size: .9rem; }
+.pill, .count { font-family: var(--mono); font-size: .78rem; color: var(--muted); }
+.plist, .reqs, .hist, .awards { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.plist li, .reqs li, .hist li { background: var(--surface2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+.reqs li { display: grid; } .reqs p { margin: 0; }
+.nm { font-weight: 600; } .rl { font-size: .8rem; color: var(--muted); }
+.hist li { font-size: .88rem; } .plus { color: var(--ok); font-weight: 600; } .minus { color: var(--red); font-weight: 600; }
+.rank { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; } .rank li { display: flex; justify-content: space-between; padding: 10px 12px; background: var(--surface2); border-radius: 8px; font-size: 1.05rem; }
+.rank li:first-child { border: 2px solid var(--acc); } .rank li.me { outline: 1px dashed var(--muted); } .rank b { font-family: var(--mono); color: var(--acc); }
+.awards li { display: grid; background: var(--surface2); border-radius: 8px; padding: 10px 12px; } .awards span { font-size: .82rem; color: var(--muted); } .awards em { font-style: normal; color: var(--acc); font-weight: 600; }
+details > summary { cursor: pointer; font-weight: 600; } 
+.wait { display: grid; justify-items: center; gap: 10px; padding: 14px 0; text-align: center; }
+.pulse { width: 14px; height: 14px; border-radius: 50%; background: var(--acc); animation: pulse 1.4s ease-in-out infinite; } @keyframes pulse { 50% { transform: scale(1.6); opacity: .4; } }
+.modal { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.7); display: grid; place-items: center; padding: 16px; }
+.modal .box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; max-width: 460px; width: 100%; display: grid; gap: 12px; max-height: 90vh; overflow: auto; }
+.mbody { display: grid; gap: 8px; }
+.toast { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-weight: 600; z-index: 70; max-width: calc(100vw - 32px); }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(() => {
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function rand(n) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
+function shuffle(arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function rid(n = 16) { const ch = "abcdefghijkmnpqrstuvwxyz23456789"; let s = ""; for (let i = 0; i < n; i++) s += ch[rand(ch.length)]; return s; }
+function newCode() { const ch = "ABCDEFGHJKLMNPQRSTUVWXYZ"; let s = ""; for (let i = 0; i < 4; i++) s += ch[rand(ch.length)]; return s; }
+const norm = s => String(s).trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const ls = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+let toastT;
+function toast(m) { let t = $(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); } t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2400); }
+const clean = o => JSON.parse(JSON.stringify(o)); // quita undefined (Firestore no los acepta)
+// ---------- almacenamiento: Firebase o modo de prueba local ----------
+function firebaseApi(cfg) {
+  firebase.initializeApp(cfg);
+  const fs = firebase.firestore();
+  const G = code => fs.collection("games").doc(code);
+  const P = code => G(code).collection("players");
+  const onErr = e => { console.error(e); toast("Sin conexión con la base de datos"); };
+  return {
+    demo: false,
+    async getGame(code) { const s = await G(code).get(); return s.exists ? s.data() : null; },
+    createGame: (code, data) => G(code).set(clean(data)),
+    updateGame: (code, patch) => G(code).update(clean(patch)),
+    watchGame: (code, cb) => G(code).onSnapshot(s => cb(s.exists ? s.data() : null), onErr),
+    watchPlayers: (code, cb) => P(code).onSnapshot(q => cb(q.docs.map(d => ({ id: d.id, ...d.data() }))), onErr),
+    watchPlayer: (code, pid, cb) => P(code).doc(pid).onSnapshot(s => cb(s.exists ? { id: s.id, ...s.data() } : null), onErr),
+    async listPlayers(code) { const q = await P(code).get(); return q.docs.map(d => ({ id: d.id, ...d.data() })); },
+    async addPlayer(code, data) { const id = rid(); await P(code).doc(id).set(clean(data)); return id; },
+    updatePlayer: (code, pid, patch) => P(code).doc(pid).update(clean(patch)),
+    removePlayer: (code, pid) => P(code).doc(pid).delete(),
+    async batch(code, gamePatch, playerPatches) {
+      const b = fs.batch();
+      if (gamePatch) b.update(G(code), clean(gamePatch));
+      Object.entries(playerPatches).forEach(([pid, p]) => b.update(P(code).doc(pid), clean(p)));
+      await b.commit();
+    },
+    async listTemplates() { const q = await fs.collection("templates").get(); return q.docs.map(d => ({ id: d.id, ...d.data() })); },
+    async saveTemplate(t) { const id = rid(); await fs.collection("templates").doc(id).set(clean(t)); return id; },
+    deleteTemplate: id => fs.collection("templates").doc(id).delete(),
+    async listGames() { const q = await fs.collection("games").get(); return q.docs.map(d => ({ code: d.id, ...d.data() })); },
+    async deleteGame(code) { const q = await P(code).get(); const b = fs.batch(); q.docs.forEach(d => b.delete(d.ref)); b.delete(G(code)); await b.commit(); }
+  };
+}
+function localApi() {
+  const K = "sm-demo-db";
+  const read = () => ls.get(K) || { games: {}, templates: {} };
+  const subs = new Set();
+  const fire = () => subs.forEach(f => f());
+  const bc = "BroadcastChannel" in window ? new BroadcastChannel(K) : null;
+  if (bc) bc.onmessage = fire;
+  window.addEventListener("storage", e => { if (e.key === K) fire(); });
+  const write = db => { ls.set(K, db); if (bc) bc.postMessage(1); fire(); };
+  const gameOf = g => { if (!g) return null; const { players, ...rest } = g; return clean(rest); };
+  const plist = g => g ? Object.entries(g.players || {}).map(([id, p]) => ({ id, ...p })) : [];
+  const watch = (get, cb) => { let last; const f = () => { const v = get(read()); const k = JSON.stringify(v); if (k !== last) { last = k; cb(v); } }; subs.add(f); setTimeout(f); return () => subs.delete(f); };
+  return {
+    demo: true,
+    async getGame(code) { return gameOf(read().games[code]); },
+    async createGame(code, data) { const db = read(); db.games[code] = { ...clean(data), players: {} }; write(db); },
+    async updateGame(code, patch) { const db = read(); Object.assign(db.games[code], clean(patch)); write(db); },
+    watchGame: (code, cb) => watch(db => gameOf(db.games[code]), cb),
+    watchPlayers: (code, cb) => watch(db => plist(db.games[code]), cb),
+    watchPlayer: (code, pid, cb) => watch(db => { const p = db.games[code]?.players?.[pid]; return p ? { id: pid, ...p } : null; }, cb),
+    async listPlayers(code) { return plist(read().games[code]); },
+    async addPlayer(code, data) { const db = read(); const id = rid(); db.games[code].players[id] = clean(data); write(db); return id; },
+    async updatePlayer(code, pid, patch) { const db = read(); const p = db.games[code]?.players?.[pid]; if (p) { Object.assign(p, clean(patch)); write(db); } },
+    async removePlayer(code, pid) { const db = read(); delete db.games[code].players[pid]; write(db); },
+    async batch(code, gamePatch, playerPatches) { const db = read(); const g = db.games[code]; if (gamePatch) Object.assign(g, clean(gamePatch)); Object.entries(playerPatches).forEach(([pid, p]) => { if (g.players[pid]) Object.assign(g.players[pid], clean(p)); }); write(db); },
+    async listTemplates() { return Object.entries(read().templates).map(([id, t]) => ({ id, ...t })); },
+    async saveTemplate(t) { const db = read(); const id = rid(); db.templates[id] = clean(t); write(db); return id; },
+    async deleteTemplate(id) { const db = read(); delete db.templates[id]; write(db); },
+    async listGames() { return Object.entries(read().games).map(([code, g]) => ({ code, ...gameOf(g) })); },
+    async deleteGame(code) { const db = read(); delete db.games[code]; write(db); }
+  };
+}
+let api;
+try { api = window.FIREBASE_CONFIG && window.firebase ? firebaseApi(window.FIREBASE_CONFIG) : localApi(); }
+catch (e) { console.error(e); api = localApi(); }
+
+// ===================== SECRET MISSIONS =====================
+// Partidas en games/SM-<código> (mismo Firebase y mismas reglas que Reparto Secreto).
+// Solo el celular del Game Master escribe la partida (asigna, valida, vence tiempos);
+// cada jugador escribe sus propias solicitudes en su documento (reqs) y el GM las resuelve (res).
+const MISSIONS = [{"id": "01", "type": "ind", "cat": "Palabras y frases", "name": "El pingüino", "pts": 100, "disc": true, "obj": "Consigue que alguien diga «pingüino» sin mencionar tú la palabra."}, {"id": "02", "type": "ind", "cat": "Palabras y frases", "name": "Incredulidad", "pts": 100, "disc": true, "obj": "Consigue que alguien te diga «No te creo»."}, {"id": "03", "type": "ind", "cat": "Palabras y frases", "name": "Déjà vu", "pts": 200, "disc": true, "obj": "Consigue que alguien diga «Eso ya lo dijiste»."}, {"id": "04", "type": "ind", "cat": "Palabras y frases", "name": "El filósofo", "pts": 100, "disc": true, "obj": "Consigue que alguien diga «Depende»."}, {"id": "05", "type": "ind", "cat": "Palabras y frases", "name": "Confusión", "pts": 100, "disc": true, "obj": "Consigue que dos personas diferentes te digan «¿Qué?»."}, {"id": "06", "type": "ind", "cat": "Palabras y frases", "name": "El extranjero", "pts": 200, "disc": true, "obj": "Consigue que alguien diga una frase completa en otro idioma."}, {"id": "07", "type": "ind", "cat": "Palabras y frases", "name": "El defensor", "pts": 200, "disc": true, "obj": "Consigue que alguien diga «Tiene razón» refiriéndose a ti."}, {"id": "08", "type": "ind", "cat": "Palabras y frases", "name": "El comediante", "pts": 100, "disc": true, "obj": "Consigue que alguien te diga «Qué mal chiste»."}, {"id": "09", "type": "ind", "cat": "Palabras y frases", "name": "El eco", "pts": 200, "disc": true, "obj": "Consigue que alguien repita espontáneamente una frase que acabas de decir."}, {"id": "10", "type": "ind", "cat": "Palabras y frases", "name": "Mala memoria", "pts": 100, "disc": true, "obj": "Consigue que alguien diga «No me acuerdo»."}, {"id": "11", "type": "ind", "cat": "Palabras y frases", "name": "El dinosaurio", "pts": 200, "disc": true, "obj": "Consigue que dos personas mencionen nombres de dinosaurios diferentes."}, {"id": "12", "type": "ind", "cat": "Palabras y frases", "name": "La coincidencia", "pts": 300, "disc": true, "obj": "Consigue que dos participantes digan la misma palabra al mismo tiempo, sin una cuenta regresiva."}, {"id": "13", "type": "ind", "cat": "Acciones de terceros", "name": "El cielo", "pts": 100, "disc": true, "obj": "Consigue que alguien mire hacia el techo."}, {"id": "14", "type": "ind", "cat": "Acciones de terceros", "name": "Cambio de planes", "pts": 100, "disc": true, "obj": "Consigue que alguien cambie voluntariamente de asiento."}, {"id": "15", "type": "ind", "cat": "Acciones de terceros", "name": "El cantante", "pts": 200, "disc": true, "obj": "Consigue que alguien cante al menos cinco segundos."}, {"id": "16", "type": "ind", "cat": "Acciones de terceros", "name": "El artista", "pts": 300, "disc": true, "obj": "Consigue que alguien dibuje un pato."}, {"id": "17", "type": "ind", "cat": "Acciones de terceros", "name": "El fotógrafo", "pts": 200, "disc": true, "obj": "Consigue que alguien te tome una fotografía haciendo una pose extraña."}, {"id": "18", "type": "ind", "cat": "Acciones de terceros", "name": "El detective", "pts": 200, "disc": true, "obj": "Consigue que alguien busque información en internet para demostrar que estás equivocado."}, {"id": "19", "type": "ind", "cat": "Acciones de terceros", "name": "El espejo", "pts": 200, "disc": true, "obj": "Consigue que alguien imite uno de tus movimientos."}, {"id": "20", "type": "ind", "cat": "Acciones de terceros", "name": "El duelo", "pts": 200, "disc": true, "obj": "Consigue que dos personas jueguen piedra, papel o tijera entre ellas."}, {"id": "21", "type": "ind", "cat": "Acciones de terceros", "name": "Ovación", "pts": 200, "disc": true, "obj": "Consigue que alguien aplauda sin pedírselo."}, {"id": "22", "type": "ind", "cat": "Acciones de terceros", "name": "El bailarín", "pts": 200, "disc": true, "obj": "Consigue que alguien haga un paso de baile."}, {"id": "23", "type": "ind", "cat": "Acciones de terceros", "name": "El imitador", "pts": 200, "disc": true, "obj": "Consigue que alguien haga una imitación de un personaje famoso."}, {"id": "24", "type": "ind", "cat": "Acciones de terceros", "name": "El arquitecto", "pts": 300, "disc": true, "obj": "Consigue que alguien construya una pequeña torre con objetos seguros de la mesa."}, {"id": "25", "type": "ind", "cat": "Acciones de terceros", "name": "El inspector", "pts": 200, "disc": true, "obj": "Consigue que alguien mire debajo de la mesa."}, {"id": "26", "type": "ind", "cat": "Actuación", "name": "El narrador", "pts": 200, "disc": false, "obj": "Refiérete a ti mismo en tercera persona cinco veces durante diez minutos."}, {"id": "27", "type": "ind", "cat": "Actuación", "name": "El documentalista", "pts": 200, "disc": false, "obj": "Narra las acciones de alguien como si fuera un documental de naturaleza durante 20 segundos."}, {"id": "28", "type": "ind", "cat": "Actuación", "name": "El británico", "pts": 200, "disc": false, "obj": "Utiliza un acento diferente durante una conversación de un minuto."}, {"id": "29", "type": "ind", "cat": "Actuación", "name": "La película perdida", "pts": 300, "disc": true, "obj": "Habla sobre una película inexistente y consigue que alguien te pregunte de qué trata."}, {"id": "30", "type": "ind", "cat": "Actuación", "name": "El comentarista", "pts": 100, "disc": false, "obj": "Narra una jugada de otro participante como comentarista deportivo durante 30 segundos."}, {"id": "31", "type": "ind", "cat": "Actuación", "name": "El sombrero", "pts": 100, "disc": false, "obj": "Mantén un objeto seguro sobre tu cabeza durante 30 segundos."}, {"id": "32", "type": "ind", "cat": "Actuación", "name": "El patrocinador", "pts": 300, "disc": true, "obj": "Introduce tres veces un eslogan publicitario inventado en conversaciones diferentes."}, {"id": "33", "type": "ind", "cat": "Actuación", "name": "El NPC", "pts": 200, "disc": true, "obj": "Repite exactamente el mismo saludo a tres personas en momentos distintos."}, {"id": "34", "type": "ind", "cat": "Actuación", "name": "El aristócrata", "pts": 200, "disc": false, "obj": "Trata a un participante de «Su Majestad» cinco veces durante diez minutos."}, {"id": "35", "type": "ind", "cat": "Actuación", "name": "El vendedor", "pts": 200, "disc": false, "obj": "Presenta un objeto cotidiano como si fuera un producto revolucionario durante un minuto."}, {"id": "36", "type": "ind", "cat": "Conversaciones", "name": "El debate", "pts": 300, "disc": true, "obj": "Consigue que dos personas defiendan posturas contrarias sobre si un cereal con leche es una sopa."}, {"id": "37", "type": "ind", "cat": "Conversaciones", "name": "El efecto Mandela", "pts": 200, "disc": true, "obj": "Consigue que dos personas discrepen sobre cómo recuerdan una película."}, {"id": "38", "type": "ind", "cat": "Conversaciones", "name": "El crítico", "pts": 300, "disc": true, "obj": "Consigue que tres personas califiquen un objeto cotidiano del 1 al 10."}, {"id": "39", "type": "ind", "cat": "Conversaciones", "name": "El conspirador", "pts": 300, "disc": true, "obj": "Inventa una teoría absurda e inofensiva y consigue que alguien aporte argumentos a favor."}, {"id": "40", "type": "ind", "cat": "Conversaciones", "name": "El empresario", "pts": 200, "disc": true, "obj": "Consigue que alguien sugiera un nombre para una empresa ficticia."}, {"id": "41", "type": "ind", "cat": "Conversaciones", "name": "El experto", "pts": 100, "disc": true, "obj": "Consigue que alguien te explique detalladamente algo que ya sabes."}, {"id": "42", "type": "ind", "cat": "Conversaciones", "name": "El juez", "pts": 300, "disc": true, "obj": "Consigue que el grupo vote sobre una cuestión completamente absurda."}, {"id": "43", "type": "ind", "cat": "Conversaciones", "name": "El abogado", "pts": 300, "disc": true, "obj": "Consigue que alguien defienda tu opinión sobre algo ridículo frente a otro participante."}, {"id": "44", "type": "ind", "cat": "Conversaciones", "name": "El inventor", "pts": 200, "disc": true, "obj": "Consigue que dos personas propongan usos alternativos para una cuchara."}, {"id": "45", "type": "ind", "cat": "Conversaciones", "name": "El guionista", "pts": 200, "disc": true, "obj": "Consigue que alguien invente el final de una historia que tú empezaste."}, {"id": "46", "type": "ind", "cat": "Objetos e infiltración", "name": "El coleccionista", "pts": 300, "disc": true, "obj": "Consigue que tres personas diferentes te entreguen voluntariamente un objeto."}, {"id": "47", "type": "ind", "cat": "Objetos e infiltración", "name": "La cuchara viajera", "pts": 300, "disc": true, "obj": "Consigue que una misma cuchara limpia pase por las manos de cuatro participantes."}, {"id": "48", "type": "ind", "cat": "Objetos e infiltración", "name": "El contrabandista", "pts": 200, "disc": true, "obj": "Traslada una servilleta entre tres habitaciones diferentes sin que descubran tu objetivo."}, {"id": "49", "type": "ind", "cat": "Objetos e infiltración", "name": "El museo", "pts": 200, "disc": true, "obj": "Coloca tres objetos cotidianos en fila y mantenlos así durante cinco minutos."}, {"id": "50", "type": "ind", "cat": "Objetos e infiltración", "name": "El guardián", "pts": 200, "disc": true, "obj": "Consigue que alguien cuide un objeto inútil durante cinco minutos."}, {"id": "51", "type": "ind", "cat": "Objetos e infiltración", "name": "El intercambio", "pts": 200, "disc": true, "obj": "Intercambia voluntariamente un objeto con alguien y recupera el original después de cinco minutos."}, {"id": "52", "type": "ind", "cat": "Objetos e infiltración", "name": "El tesoro", "pts": 300, "disc": true, "obj": "Esconde un objeto proporcionado por el Game Master y consigue que alguien lo encuentre."}, {"id": "53", "type": "ind", "cat": "Objetos e infiltración", "name": "El mensajero", "pts": 100, "disc": true, "obj": "Consigue que alguien entregue una servilleta a un tercer participante en tu nombre."}, {"id": "54", "type": "ind", "cat": "Objetos e infiltración", "name": "El monumento", "pts": 200, "disc": true, "obj": "Coloca un objeto en un lugar visible e inusual y consigue que alguien comente su ubicación."}, {"id": "55", "type": "ind", "cat": "Objetos e infiltración", "name": "El comerciante", "pts": 300, "disc": true, "obj": "Comienza con un objeto proporcionado por el Game Master y realiza tres intercambios consecutivos con distintas personas."}, {"id": "56", "type": "coop", "cat": "Cooperativa", "name": "La película fantasma", "pts": 300, "disc": true, "size": 2, "roles": ["Comienza a hablar de una película inventada.", "Actúa como si también la hubieras visto y aporta detalles."], "obj": "Consigan que un tercer participante pregunte dónde puede verla.", "mins": 15}, {"id": "57", "type": "coop", "cat": "Cooperativa", "name": "El desacuerdo", "pts": 300, "disc": true, "size": 2, "roles": ["Defiende que el hot dog es un sándwich.", "Defiende exactamente lo contrario."], "obj": "Consigan que una tercera persona tome partido.", "mins": 15}, {"id": "58", "type": "coop", "cat": "Cooperativa", "name": "Operación cuchara", "pts": 300, "disc": true, "size": 2, "roles": ["Consigue que alguien te entregue una cuchara limpia.", "Consigue que otra persona se la pida al jugador A."], "obj": "Completen la cadena sin revelar su colaboración.", "mins": 15}, {"id": "59", "type": "coop", "cat": "Cooperativa", "name": "Los turistas", "pts": 200, "disc": true, "size": 2, "roles": ["Introduce un destino turístico en la conversación.", "Comienza a inventar una atracción absurda de ese lugar."], "obj": "Consigan que alguien pregunte más detalles.", "mins": 15}, {"id": "60", "type": "coop", "cat": "Cooperativa", "name": "Sincronizados", "pts": 300, "disc": true, "size": 2, "roles": ["Introduce la palabra «cocodrilo» en una conversación.", "Intenta decir la palabra al mismo tiempo que tu compañero."], "obj": "Pronuncien la palabra simultáneamente sin una cuenta regresiva.", "mins": 15}, {"id": "61", "type": "coop", "cat": "Cooperativa", "name": "El rumor", "pts": 300, "disc": true, "size": 2, "roles": ["Inventa un dato absurdo e inofensivo sobre un objeto cotidiano.", "Respalda ese dato aportando una explicación inventada."], "obj": "Consigan que alguien pregunte si realmente es cierto.", "mins": 15}, {"id": "62", "type": "coop", "cat": "Cooperativa", "name": "La distracción", "pts": 300, "disc": true, "size": 2, "roles": ["Mantén ocupada la atención de dos participantes.", "Coloca tres servilletas dobladas en lugares visibles acordados."], "obj": "Completen la operación sin que alguien identifique la coordinación.", "mins": 15}, {"id": "63", "type": "coop", "cat": "Cooperativa", "name": "Los gemelos", "pts": 200, "disc": true, "size": 2, "roles": ["Elige una postura o gesto inusual.", "Imita discretamente esa postura o gesto."], "obj": "Mantengan la misma postura durante 15 segundos sin que descubran la misión.", "mins": 15}, {"id": "64", "type": "coop", "cat": "Cooperativa", "name": "Los representantes", "pts": 300, "disc": true, "size": 2, "roles": ["Sugiere una actividad absurda.", "Convence a los demás de que podría ser divertida."], "obj": "Consigan que otra persona proponga realizarla.", "mins": 15}, {"id": "65", "type": "coop", "cat": "Cooperativa", "name": "El interrogatorio", "pts": 300, "disc": true, "size": 2, "roles": ["Consigue que alguien hable sobre un animal.", "Consigue que una persona diferente imite a ese animal."], "obj": "Completen las dos fases en ese orden.", "mins": 15}, {"id": "66", "type": "coop", "cat": "Cooperativa", "name": "La cadena humana", "pts": 300, "disc": true, "size": 2, "roles": ["Entrega un objeto seguro a un participante ajeno a la misión.", "Consigue que ese participante te entregue el mismo objeto."], "obj": "El objeto debe pasar de A a B mediante otra persona.", "mins": 15}, {"id": "67", "type": "coop", "cat": "Cooperativa", "name": "Los comediantes", "pts": 300, "disc": true, "size": 2, "roles": ["Cuenta deliberadamente un chiste malo.", "Cuenta otro chiste malo en cuanto termine tu compañero."], "obj": "Consigan que un tercer participante cuente un chiste sin pedírselo directamente.", "mins": 15}, {"id": "68", "type": "coop", "cat": "Cooperativa", "name": "La conspiración", "pts": 300, "disc": true, "size": 3, "roles": ["Inventa el nombre de un programa de televisión inexistente.", "Describe a uno de sus supuestos personajes.", "Menciona un episodio que supuestamente recuerdas."], "obj": "Consigan que uno de los otros participantes pregunte dónde puede verlo.", "mins": 20}, {"id": "69", "type": "coop", "cat": "Cooperativa", "name": "El aplauso contagioso", "pts": 300, "disc": true, "size": 3, "roles": ["Comienza a aplaudir brevemente después de algún acontecimiento cotidiano.", "Únete al aplauso.", "Únete y anima la reacción con entusiasmo, sin pedir aplausos."], "obj": "Consigan que uno de los dos participantes restantes también aplauda.", "mins": 20}, {"id": "70", "type": "coop", "cat": "Cooperativa", "name": "El culto del pato", "pts": 500, "disc": true, "size": 3, "roles": ["Introduce discretamente el tema de los patos.", "Comienza a defender que los patos son superiores a cualquier otro animal.", "Propón un nombre para una organización ficticia dedicada a los patos."], "obj": "Consigan que uno de los participantes ajenos a la misión proponga un eslogan para la organización.", "mins": 20}, {"id": "71", "type": "spec", "cat": "Especial", "name": "El brindis absurdo", "pts": 300, "disc": true, "mins": 10, "when": "Durante la cena", "obj": "Consigue que todos los participantes brinden por un motivo completamente absurdo. Cualquier bebida es válida."}, {"id": "72", "type": "spec", "cat": "Especial", "name": "La rueda de prensa", "pts": 300, "disc": false, "mins": 5, "when": "Después de un juego", "obj": "Después de terminar una partida, consigue que dos personas te hagan preguntas mientras respondes como si fueras un deportista profesional."}, {"id": "73", "type": "spec", "cat": "Especial", "name": "El falso recuerdo", "pts": 500, "disc": true, "mins": 15, "when": "Cualquier momento", "obj": "Inventa un anuncio publicitario inexistente y consigue que alguien asegure recordarlo."}, {"id": "74", "type": "spec", "cat": "Especial", "name": "La palabra prohibida", "pts": 300, "disc": false, "mins": 10, "when": "Cualquier momento", "obj": "Evita decir «sí» y «no» durante diez minutos. Debes participar activamente en la conversación."}, {"id": "75", "type": "spec", "cat": "Especial", "name": "Cambio de identidad", "pts": 300, "disc": true, "mins": 10, "when": "Cualquier momento", "obj": "Consigue que dos participantes diferentes te llamen por un apodo inventado durante esta misión."}, {"id": "76", "type": "spec", "cat": "Especial", "name": "El director de cine", "pts": 300, "disc": false, "mins": 10, "when": "Cualquier momento", "obj": "Consigue que todos los jugadores participen voluntariamente en una fotografía grupal con una pose absurda."}, {"id": "77", "type": "spec", "cat": "Especial", "name": "Efecto dominó", "pts": 500, "disc": true, "mins": 5, "when": "Cuando todos estén sentados", "obj": "Consigue que cuatro participantes diferentes se levanten de sus asientos al menos una vez, sin pedirles directamente que se levanten."}, {"id": "78", "type": "spec", "cat": "Especial", "name": "El boicot", "pts": 500, "disc": true, "mins": 15, "when": "Entre actividades", "obj": "Consigue que el grupo decida voluntariamente cambiar de actividad a una opción que el Game Master haya seleccionado."}, {"id": "79", "type": "spec", "cat": "Especial", "name": "El efecto mariposa", "pts": 500, "disc": true, "mins": 10, "when": "Cualquier momento", "obj": "Consigue que alguien diga «banana», que otra persona aplauda y que una tercera levante la mano, en ese orden."}, {"id": "80", "type": "spec", "cat": "Especial", "name": "El gran final", "pts": 500, "disc": true, "mins": 15, "when": "Última fase de la velada", "obj": "Consigue que todos los demás jugadores hagan un sonido de animal diferente sin revelar que forma parte de una misión."}];
+const GID = code => "SM-" + code;
+const DISC_PEN = 50, ABANDON_PEN = 25, ACC_OK = 100, ACC_BAD = 50;
+const allMissions = g => MISSIONS.concat((g && g.custom) || []);
+const mById = (g, id) => allMissions(g).find(m => m.id === id);
+const fmtT = s => Math.max(0, Math.floor(s / 60)) + ":" + String(Math.max(0, s % 60)).padStart(2, "0");
+const secsLeft = endsAt => Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+const RES_TXT = { completada: "Completada", descubierta: "Descubierta", cambiada: "Cambiada (gratis)", abandonada: "Abandonada", cancelada: "Cancelada", expirada: "Tiempo agotado", "acusación correcta": "Acusación correcta", "acusación fallida": "Acusación fallida", ajuste: "Ajuste del Game Master" };
+const KIND_TXT = { ind: "Individual", coop: "Cooperativa", spec: "Especial", acc: "Acusación", adj: "Ajuste" };
+
+// ---------- identidad ----------
+const URLQ = new URLSearchParams(location.search);
+const AS = URLQ.get("as") && URLQ.get("code") ? { code: URLQ.get("code").toUpperCase(), pid: URLQ.get("as") } : null;
+const myPlayer = () => AS || ls.get("sm-player");
+const myHost = () => ls.get("sm-host");
+const asLink = (code, pid) => location.pathname + "?code=" + encodeURIComponent(code) + "&as=" + encodeURIComponent(pid);
+
+// ---------- ventanas ----------
+function modal(title, body, buttons) {
+  $$(".modal").forEach(x => x.remove());
+  const d = document.createElement("div"); d.className = "modal"; d.setAttribute("role", "alertdialog");
+  d.innerHTML = `<div class="box"><h2>${title}</h2><div class="mbody">${body}</div><div class="row end">${buttons.map((b, i) => `<button type="button" data-b="${i}" class="${b.primary ? "primary" : ""}">${b.label}</button>`).join("")}</div></div>`;
+  $$("[data-b]", d).forEach(el => el.onclick = () => { d.remove(); const f = buttons[+el.dataset.b].fn; if (f) f(); setTimeout(() => window.dispatchEvent(new Event("sm-modal-closed")), 50); });
+  document.body.appendChild(d);
+}
+const missionCard = (m, extra = "") => `<div class="mcard ${m.type}"><div class="mhead"><span class="stamp">${m.type === "coop" ? "Cooperativa" : m.type === "spec" ? "Especial" : "Individual"}</span><span class="pts">${m.pts} pts</span></div>
+  <h3>${esc(m.name)}</h3>${extra}<p class="obj">${esc(m.obj)}</p>
+  <p class="meta">${m.disc ? "🔍 Descubrible: si alguien adivina tu objetivo antes de completarla, se cancela (−50)." : "✅ No descubrible."}${m.when ? ` · Cuándo: ${esc(m.when)}` : ""}</p></div>`;
+
+// ---------- inputs que no se borran al refrescar ----------
+const drafts = {};
+function keepInputs(root, fn) {
+  $$("[data-keep]", root).forEach(el => drafts[el.id] = el.value);
+  const focus = document.activeElement && document.activeElement.id;
+  fn();
+  $$("[data-keep]", root).forEach(el => { if (drafts[el.id] != null) el.value = drafts[el.id]; el.addEventListener("input", () => drafts[el.id] = el.value); el.addEventListener("change", () => drafts[el.id] = el.value); });
+  if (focus && $("#" + focus)) $("#" + focus).focus();
+}
+
+// ---------- navegación ----------
+let unsubs = [];
+const app = () => $("#app");
+function go(fn, ...a) { unsubs.forEach(u => { try { u(); } catch (e) {} }); unsubs = []; window.scrollTo(0, 0); fn(...a); }
+const demoNote = () => api.demo ? `<p class="demo">Modo de prueba: todo se guarda solo en este navegador.</p>` : "";
+
+// ---------- inicio ----------
+function home(msg) {
+  const ps = myPlayer(), hs = myHost();
+  app().innerHTML = `<div class="narrow">
+    <div class="brand"><span class="eyebrow">Archivo confidencial · Friendsgiving</span><h1>Secret Missions</h1></div>
+    ${demoNote()}
+    ${ps ? `<button class="primary wide" id="back">Volver a mi expediente · ${esc(ps.code)}</button>` : ""}
+    <form class="panel" id="join"><h2>Unirme a una operación</h2>
+      <label>Código de la partida<input class="code" id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ABCD"></label>
+      <p class="err" id="err">${esc(msg || "")}</p><button class="primary wide" type="submit">Entrar</button></form>
+    <div class="panel"><h2>Soy el Game Master</h2>
+      ${hs ? `<button class="wide" id="backHost">Volver a la partida ${esc(hs.code)}</button>` : ""}
+      <form id="create" class="grid">
+        <label>Tu nombre (también juegas)<input id="gmName" maxlength="24" placeholder="Tu nombre"></label>
+        <label>PIN de Game Master (4 números)<input id="gmPin" type="tel" maxlength="4" inputmode="numeric" placeholder="Para recuperar tu panel"></label>
+        <p class="err" id="cErr"></p><button class="wide" type="submit">Crear partida nueva</button></form>
+      <details><summary>Recuperar mi panel en otro celular</summary>
+        <form id="rec" class="row"><input id="rCode" maxlength="4" placeholder="Código" style="text-transform:uppercase;flex:1"><input id="rPin" type="tel" maxlength="4" placeholder="PIN" style="flex:1"><button type="submit">Recuperar</button></form><p class="err" id="rErr"></p></details>
+    </div>
+    <p class="muted small center"><a href="../">← Reparto Secreto</a></p></div>`;
+  const b = $("#back"); if (b) b.onclick = () => go(mainView);
+  const bh = $("#backHost"); if (bh) bh.onclick = () => go(mainView);
+  $("#join").onsubmit = async e => { e.preventDefault(); const code = $("#code").value.trim().toUpperCase();
+    if (code.length !== 4) return $("#err").textContent = "El código tiene 4 letras.";
+    const g = await api.getGame(GID(code)).catch(() => null);
+    if (!g || g.kind !== "sm") return $("#err").textContent = "No encontré esa partida.";
+    go(joinView, code); };
+  $("#create").onsubmit = async e => { e.preventDefault(); const name = $("#gmName").value.trim(), pin = $("#gmPin").value.trim();
+    if (!name) return $("#cErr").textContent = "Escribe tu nombre.";
+    if (!/^\d{4}$/.test(pin)) return $("#cErr").textContent = "El PIN son 4 números.";
+    let code; for (let i = 0; i < 8; i++) { code = newCode(); if (!(await api.getGame(GID(code)))) break; }
+    await api.createGame(GID(code), { kind: "sm", hostPin: pin, createdAt: Date.now(), status: "lobby", autoAssign: true, paused: false, coopAuto: true, coopEvery: 25, used: [], custom: [], coops: [] });
+    const pid = await api.addPlayer(GID(code), newPlayer(name));
+    await api.updateGame(GID(code), { gmPid: pid });
+    ls.set("sm-host", { code }); ls.set("sm-player", { code, pid }); go(mainView); };
+  $("#rec").onsubmit = async e => { e.preventDefault(); const code = $("#rCode").value.trim().toUpperCase(), pin = $("#rPin").value.trim();
+    const g = await api.getGame(GID(code)).catch(() => null);
+    if (!g || g.kind !== "sm" || g.hostPin !== pin) return $("#rErr").textContent = "El código o el PIN no coinciden.";
+    ls.set("sm-host", { code }); if (g.gmPid) ls.set("sm-player", { code, pid: g.gmPid }); go(mainView); };
+}
+const newPlayer = (name, bot) => ({ name: name.slice(0, 24), bot: !!bot, joinedAt: Date.now(), points: 0, swaps: 3, acc: 5, mission: null, special: null, hist: [], reqs: [], res: {}, coopCount: 0 });
+
+async function joinView(code) {
+  const players = (await api.listPlayers(GID(code)).catch(() => [])).filter(p => !p.bot).sort((a, b) => a.joinedAt - b.joinedAt);
+  app().innerHTML = `<div class="narrow"><button class="ghost" id="back">← Volver</button>
+    <div class="brand"><span class="eyebrow">Operación ${esc(code)}</span><h1>¿Quién eres?</h1></div>
+    ${players.length ? `<div class="panel"><h2>¿Ya estabas dentro?</h2><p class="muted small">Toca tu nombre para volver a tu expediente.</p><div class="names">${players.map(p => `<button type="button" data-pid="${esc(p.id)}">${esc(p.name)}</button>`).join("")}</div></div>` : ""}
+    <form class="panel" id="f"><h2>Soy nuevo</h2><label>Tu nombre<input id="name" maxlength="24" placeholder="Como te conocen"></label><p class="err" id="err"></p><button class="primary wide" type="submit">Entrar</button></form></div>`;
+  $("#back").onclick = () => go(home);
+  $$("[data-pid]").forEach(b => b.onclick = () => { ls.set("sm-player", { code, pid: b.dataset.pid }); go(mainView); });
+  $("#f").onsubmit = async e => { e.preventDefault(); const name = $("#name").value.trim(); if (!name) return $("#err").textContent = "Escribe tu nombre.";
+    const now = await api.listPlayers(GID(code)); if (now.some(p => norm(p.name) === norm(name))) return $("#err").textContent = "Ese nombre ya está. Si eres tú, tócalo arriba.";
+    const pid = await api.addPlayer(GID(code), newPlayer(name)); ls.set("sm-player", { code, pid }); go(mainView); };
+}
+
+// ---------- director (solo corre en el celular del Game Master) ----------
+const busy = new Set();
+const once = (k, fn) => { if (busy.has(k)) return; busy.add(k); Promise.resolve().then(fn).catch(e => console.error(e)).finally(() => setTimeout(() => busy.delete(k), 4000)); };
+const activeCoop = (g, pid) => (g.coops || []).find(c => c.state === "active" && c.members.includes(pid));
+function hpush(p, e) { return [...(p.hist || []), { at: Date.now(), ...e }]; }
+function pickIndividual(g, exclude) {
+  const used = new Set([...(g.used || []), ...exclude]);
+  const pool = allMissions(g).filter(m => m.type === "ind" && !used.has(m.id));
+  return pool.length ? pool[rand(pool.length)] : null;
+}
+async function assignMission(code, g, p, m) {
+  await api.batch(GID(code), { used: [...new Set([...(g.used || []), m.id])] }, { [p.id]: { mission: { mid: m.id, at: Date.now() } } });
+}
+async function startCoop(code, g, players, mid, memberIds) {
+  const free = players.filter(p => !activeCoop(g, p.id));
+  let m = mid ? mById(g, mid) : null;
+  if (!m) { const used = new Set(g.used || []); const pool = allMissions(g).filter(x => x.type === "coop" && !used.has(x.id) && x.size <= free.length); if (!pool.length) return "No hay cooperativas disponibles o faltan jugadores libres."; m = pool[rand(pool.length)]; }
+  let members = memberIds && memberIds.length ? memberIds : shuffle(free).sort((a, b) => (a.coopCount || 0) - (b.coopCount || 0)).slice(0, m.size).map(p => p.id);
+  if (members.length < m.size) return `Esta cooperativa necesita ${m.size} jugadores libres.`;
+  const order = shuffle(members), roles = {}; order.forEach((id, i) => roles[id] = i);
+  const coop = { cid: rid(8), mid: m.id, members: order, roles, at: Date.now(), endsAt: Date.now() + (m.mins || 15) * 60000, state: "active" };
+  const pt = {}; order.forEach(id => { const p = players.find(x => x.id === id); pt[id] = { coopCount: ((p && p.coopCount) || 0) + 1 }; });
+  await api.batch(GID(code), { coops: [...(g.coops || []), coop], used: [...new Set([...(g.used || []), m.id])], lastCoopAt: Date.now() }, pt);
+  return "";
+}
+const setCoop = (g, cid, patch) => (g.coops || []).map(c => c.cid === cid ? { ...c, ...patch } : c);
+function director(code, g, players) {
+  if (!g || g.status !== "play") return;
+  const now = Date.now();
+  // 1. Misión individual para quien no tenga.
+  if (g.autoAssign && !g.paused) {
+    const exclude = [];
+    players.filter(p => !p.mission).forEach(p => {
+      const m = pickIndividual(g, exclude); if (!m) return; exclude.push(m.id);
+      once(`assign|${p.id}|${(p.hist || []).length}|${p.swaps}`, () => assignMission(code, { ...g, used: [...(g.used || []), ...exclude.filter(x => x !== m.id)] }, p, m));
+    });
+  }
+  // 2. Cooperativas vencidas.
+  (g.coops || []).filter(c => c.state === "active" && c.endsAt < now).forEach(c => once(`coopexp|${c.cid}`, () => {
+    const pt = {}; c.members.forEach(id => { const p = players.find(x => x.id === id); if (p) pt[id] = { hist: hpush(p, { mid: c.mid, kind: "coop", res: "expirada", pts: 0 }) }; });
+    return api.batch(GID(code), { coops: setCoop(g, c.cid, { state: "expirada" }) }, pt);
+  }));
+  // 3. Especiales vencidas.
+  players.filter(p => p.special && p.special.endsAt < now).forEach(p => once(`specexp|${p.id}|${p.special.mid}`, () => api.updatePlayer(GID(code), p.id, { special: null, hist: hpush(p, { mid: p.special.mid, kind: "spec", res: "expirada", pts: 0 }) })));
+  // 4. Cooperativa automática cada N minutos.
+  if (g.coopAuto && !g.paused && now - (g.lastCoopAt || g.startedAt || now) > (g.coopEvery || 25) * 60000) once(`autocoop|${g.lastCoopAt || 0}`, () => startCoop(code, g, players).then(err => { if (err) return api.updateGame(GID(code), { lastCoopAt: Date.now() }); }));
+  // 5. Solicitudes que ya no aplican, y abandonos de cooperativa (se aplican solos).
+  players.forEach(p => (p.reqs || []).filter(r => !(p.res || {})[r.id]).forEach(r => {
+    const stale = (r.k === "ind" && (!p.mission || p.mission.mid !== r.mid)) || (r.k === "spec" && (!p.special || p.special.mid !== r.mid)) || (r.k === "coop" && !(g.coops || []).some(c => c.cid === r.cid && c.state === "active"));
+    if (stale && r.t !== "acc") return once(`stale|${r.id}`, () => api.updatePlayer(GID(code), p.id, { res: { ...(p.res || {}), [r.id]: { ok: false, note: "Ya no aplicaba." } } }));
+    if (r.t === "abandon" && r.k === "coop") once(`ab|${r.id}`, () => resolve(code, g, players, p, r, "ok"));
+  }));
+}
+
+// ---------- resolver solicitudes (Game Master) ----------
+async function resolve(code, g, players, p, r, decision) {
+  const P = id => players.find(x => x.id === id);
+  const pt = {}, upd = (id, patch) => pt[id] = { ...(pt[id] || {}), ...patch };
+  const base = id => ({ ...P(id), ...(pt[id] || {}) });
+  const addHist = (id, e) => upd(id, { hist: hpush(base(id), e) });
+  const addPts = (id, n) => upd(id, { points: (base(id).points || 0) + n });
+  let gp = null;
+  const markRes = (ok, note) => upd(p.id, { res: { ...(base(p.id).res || {}), [r.id]: { ok, note: note || "" } } });
+  const coopCancel = (c, discoveredId, penaltyFor, pen, res) => {
+    gp = { coops: setCoop(g, c.cid, { state: res }) };
+    c.members.forEach(id => { if (!P(id)) return; if (id === penaltyFor) { addPts(id, -pen); addHist(id, { mid: c.mid, kind: "coop", res, pts: -pen }); } else addHist(id, { mid: c.mid, kind: "coop", res: "cancelada", pts: 0 }); });
+  };
+  if (decision === "no") markRes(false, "El Game Master la rechazó.");
+  else if (r.t === "claim" && r.k === "ind") { const m = mById(g, r.mid); addPts(p.id, m.pts); addHist(p.id, { mid: m.id, kind: "ind", res: "completada", pts: m.pts }); upd(p.id, { mission: null }); markRes(true, `+${m.pts} puntos`); }
+  else if (r.t === "disc" && r.k === "ind") { addPts(p.id, -DISC_PEN); addHist(p.id, { mid: r.mid, kind: "ind", res: "descubierta", pts: -DISC_PEN }); upd(p.id, { mission: null }); markRes(true, `−${DISC_PEN} puntos`); }
+  else if (r.t === "claim" && r.k === "spec") { const m = mById(g, r.mid); addPts(p.id, m.pts); addHist(p.id, { mid: m.id, kind: "spec", res: "completada", pts: m.pts }); upd(p.id, { special: null }); markRes(true, `+${m.pts} puntos`); }
+  else if (r.t === "disc" && r.k === "spec") { addPts(p.id, -DISC_PEN); addHist(p.id, { mid: r.mid, kind: "spec", res: "descubierta", pts: -DISC_PEN }); upd(p.id, { special: null }); markRes(true, `−${DISC_PEN} puntos`); }
+  else if (r.k === "coop") {
+    const c = (g.coops || []).find(x => x.cid === r.cid); const m = c && mById(g, c.mid);
+    if (!c || c.state !== "active") markRes(false, "Ya no aplicaba.");
+    else if (r.t === "claim") { gp = { coops: setCoop(g, c.cid, { state: "completada" }) }; c.members.forEach(id => { if (P(id)) { addPts(id, m.pts); addHist(id, { mid: c.mid, kind: "coop", res: "completada", pts: m.pts }); } }); markRes(true, `+${m.pts} puntos para cada integrante`); }
+    else if (r.t === "disc") { coopCancel(c, p.id, p.id, DISC_PEN, "descubierta"); markRes(true, `−${DISC_PEN} puntos`); }
+    else if (r.t === "abandon") { coopCancel(c, p.id, p.id, ABANDON_PEN, "abandonada"); markRes(true, `−${ABANDON_PEN} puntos`); }
+  }
+  else if (r.t === "acc") {
+    const T = P(r.target);
+    if (decision === "wrong" || !T) { addPts(p.id, -ACC_BAD); addHist(p.id, { kind: "acc", res: "acusación fallida", pts: -ACC_BAD, target: r.target, text: r.text }); markRes(false, `Fallaste: −${ACC_BAD} puntos`); }
+    else {
+      addPts(p.id, ACC_OK); addHist(p.id, { kind: "acc", res: "acusación correcta", pts: ACC_OK, target: r.target, text: r.text });
+      if (decision === "ind" && T.mission) { addPts(T.id, -DISC_PEN); addHist(T.id, { mid: T.mission.mid, kind: "ind", res: "descubierta", pts: -DISC_PEN, by: p.id }); upd(T.id, { mission: null }); }
+      if (decision === "spec" && T.special) { addPts(T.id, -DISC_PEN); addHist(T.id, { mid: T.special.mid, kind: "spec", res: "descubierta", pts: -DISC_PEN, by: p.id }); upd(T.id, { special: null }); }
+      if (decision === "coop") { const c = activeCoop(g, T.id); if (c) coopCancel(c, T.id, T.id, DISC_PEN, "descubierta"); }
+      markRes(true, `¡Acertaste! +${ACC_OK} puntos`);
+    }
+  }
+  await api.batch(GID(code), gp, pt);
+}
+
+// ---------- vista principal ----------
+function mainView() {
+  const ps = myPlayer(); if (!ps) return go(home);
+  const code = ps.code, hs = myHost(), isGM = !AS && hs && hs.code === code;
+  let g = null, players = [], me = null, ld = { g: false, p: false }, tab = (isGM && ls.get("sm-tab")) || "me";
+  const render = () => {
+    if (!ld.g || !ld.p) return;
+    if (!g) { if (!AS) ls.set("sm-player", null); return go(home, "Esa partida ya no existe."); }
+    me = players.find(p => p.id === ps.pid);
+    if (!me) { if (!AS) ls.set("sm-player", null); return go(home, "Ya no estás en esa partida."); }
+    keepInputs(app(), () => {
+      app().innerHTML = `<div class="narrow">
+        <div class="topbar"><button class="ghost" id="home">← Inicio</button><span class="eyebrow">Operación ${esc(code)}</span></div>
+        ${AS ? `<p class="botnote">🤖 Estás jugando como <b>${esc(me.name)}</b> (simulador).</p>` : ""}
+        ${demoNote()}
+        ${isGM ? `<div class="tabs"><button type="button" data-tab="me" class="${tab === "me" ? "on" : ""}">Mi expediente</button><button type="button" data-tab="gm" class="${tab === "gm" ? "on" : ""}">Game Master${pendingCount() ? ` · ${pendingCount()}` : ""}</button></div>` : ""}
+        ${g.status === "done" ? resultsHTML() : tab === "gm" && isGM ? gmHTML() : playerHTML()}
+      </div>`;
+    });
+    $("#home").onclick = () => go(home);
+    $$("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; ls.set("sm-tab", tab); render(); });
+    if (g.status !== "done") { if (tab === "gm" && isGM) bindGM(); else bindPlayer(); }
+    const ro = $("#reopen"); if (ro) ro.onclick = () => api.updateGame(GID(code), { status: "play" });
+    notify();
+  };
+  const pendingCount = () => players.reduce((n, p) => n + (p.reqs || []).filter(r => !(p.res || {})[r.id] && r.t !== "abandon").length, 0);
+  const myCoop = () => activeCoop(g, me.id);
+  const pendingReq = (k, t) => (me.reqs || []).find(r => !(me.res || {})[r.id] && r.k === k && (!t || r.t === t));
+  const nameOf = id => (players.find(p => p.id === id) || {}).name || "?";
+
+  // ----- jugador -----
+  function playerHTML() {
+    if (g.status === "lobby") return `<div class="panel"><h2>Agente ${esc(me.name)}</h2><div class="wait"><div class="pulse"></div><p>Esperando a que el Game Master inicie la operación…</p></div>
+      <p class="muted small">Dentro: ${players.map(p => esc(p.name)).join(", ")}</p></div>`;
+    const m = me.mission && mById(g, me.mission.mid), c = myCoop(), cm = c && mById(g, c.mid), s = me.special && mById(g, me.special.mid);
+    const pend = (k, t) => pendingReq(k, t) ? `<p class="pending">⏳ Esperando al Game Master…</p>` : "";
+    return `
+      <div class="stats"><div><b>${me.points || 0}</b><span>puntos</span></div><div><b>${me.swaps}</b><span>cambios gratis</span></div><div><b>${me.acc}</b><span>acusaciones</span></div></div>
+      <section class="panel"><div class="phead"><h2>Misión individual</h2></div>
+        ${m ? `${missionCard(m)}${pend("ind")}<div class="row">
+          <button type="button" class="primary" data-act="claim-ind" ${pendingReq("ind") ? "disabled" : ""}>✅ La completé</button>
+          <button type="button" data-act="disc-ind" ${pendingReq("ind") || !m.disc ? "disabled" : ""}>👀 Me descubrieron</button>
+          <button type="button" class="ghost" data-act="swap">🔄 Cambiar misión (${me.swaps > 0 ? "gratis" : `−${ABANDON_PEN}`})</button></div>`
+        : `<p class="muted">${g.paused || !g.autoAssign ? "Sin misión por ahora: la asignación está en pausa." : "Recibiendo tu siguiente misión…"}</p>`}
+      </section>
+      ${c ? `<section class="panel coop"><div class="phead"><h2>Misión cooperativa</h2><span class="timer" data-ends="${c.endsAt}">${fmtT(secsLeft(c.endsAt))}</span></div>
+        ${missionCard(cm, `<p class="partners">Con: <b>${c.members.filter(id => id !== me.id).map(id => esc(nameOf(id))).join(" y ")}</b></p><p class="role"><b>Tu parte (${"ABC"[c.roles[me.id]]}):</b> ${esc(cm.roles[c.roles[me.id]])}</p>`)}
+        <p class="muted small">Tus compañeros tienen otras instrucciones. Objetivo común arriba.</p>${pend("coop")}
+        <div class="row"><button type="button" class="primary" data-act="claim-coop" ${pendingReq("coop") ? "disabled" : ""}>✅ La completamos</button>
+          <button type="button" data-act="disc-coop" ${pendingReq("coop") ? "disabled" : ""}>👀 Me descubrieron</button>
+          <button type="button" class="ghost" data-act="abandon-coop">Abandonar (−${ABANDON_PEN})</button></div></section>` : ""}
+      ${s ? `<section class="panel spec"><div class="phead"><h2>Misión especial</h2><span class="timer" data-ends="${me.special.endsAt}">${fmtT(secsLeft(me.special.endsAt))}</span></div>
+        ${missionCard(s)}${pend("spec")}<div class="row"><button type="button" class="primary" data-act="claim-spec" ${pendingReq("spec") ? "disabled" : ""}>✅ La completé</button>
+          <button type="button" data-act="disc-spec" ${pendingReq("spec") || !s.disc ? "disabled" : ""}>👀 Me descubrieron</button></div></section>` : ""}
+      <section class="panel"><div class="phead"><h2>Acusar</h2><span class="muted small">${me.acc} de 5</span></div>
+        <p class="muted small">¿Crees que alguien está haciendo una misión? Elige quién y escribe su objetivo. Acierto: +${ACC_OK}. Fallo: −${ACC_BAD}. «Está haciendo una misión» no cuenta.</p>
+        <label>Sospechoso<select id="accT" data-keep><option value="">Elige…</option>${players.filter(p => p.id !== me.id).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></label>
+        <label>¿Qué crees que intenta lograr?<textarea id="accX" data-keep rows="2" maxlength="200" placeholder="Ej. Quiere que alguien diga «pingüino»"></textarea></label>
+        <button type="button" data-act="accuse" ${me.acc > 0 ? "" : "disabled"}>Enviar acusación</button>
+        ${(me.reqs || []).filter(r => r.t === "acc" && !(me.res || {})[r.id]).length ? `<p class="pending">⏳ Acusación en revisión…</p>` : ""}</section>
+      <details class="panel"><summary>Mi historial</summary>${histHTML(me)}</details>`;
+  }
+  function histHTML(p) {
+    const h = (p.hist || []).slice().reverse();
+    if (!h.length) return `<p class="muted small">Todavía nada.</p>`;
+    return `<ul class="hist">${h.map(e => { const m = e.mid && mById(g, e.mid); return `<li><span>${esc(KIND_TXT[e.kind] || "")}${m ? ` · ${esc(m.name)}` : e.target ? ` · contra ${esc(nameOf(e.target))}` : ""}${e.note ? ` · ${esc(e.note)}` : ""}</span><span class="${e.pts > 0 ? "plus" : e.pts < 0 ? "minus" : ""}">${esc(RES_TXT[e.res] || e.res)}${e.pts ? ` ${e.pts > 0 ? "+" : ""}${e.pts}` : ""}</span></li>`; }).join("")}</ul>`;
+  }
+  const req = (patch) => api.updatePlayer(GID(code), me.id, { reqs: [...(me.reqs || []), { id: rid(8), at: Date.now(), ...patch }] });
+  function bindPlayer() {
+    $$("[data-act]").forEach(b => b.onclick = () => {
+      const a = b.dataset.act, m = me.mission && mById(g, me.mission.mid), c = myCoop(), s = me.special;
+      if (a === "claim-ind") req({ t: "claim", k: "ind", mid: m.id }).then(() => toast("Enviado al Game Master"));
+      if (a === "disc-ind") modal("¿Te descubrieron?", "Si el Game Master lo confirma, pierdes 50 puntos y recibes otra misión.", [{ label: "Cancelar" }, { label: "Sí, me descubrieron", primary: true, fn: () => req({ t: "disc", k: "ind", mid: m.id }) }]);
+      if (a === "swap") modal("¿Cambiar de misión?", me.swaps > 0 ? `Usas uno de tus ${me.swaps} cambios gratis.` : `Ya no tienes cambios gratis: pierdes ${ABANDON_PEN} puntos.`, [{ label: "Cancelar" }, { label: "Sí, cambiar", primary: true, fn: () => {
+        const free = me.swaps > 0;
+        api.updatePlayer(GID(code), me.id, free ? { mission: null, swaps: me.swaps - 1, hist: hpush(me, { mid: m.id, kind: "ind", res: "cambiada", pts: 0 }) } : { mission: null, points: (me.points || 0) - ABANDON_PEN, hist: hpush(me, { mid: m.id, kind: "ind", res: "abandonada", pts: -ABANDON_PEN }) });
+      } }]);
+      if (a === "claim-coop") req({ t: "claim", k: "coop", cid: c.cid }).then(() => toast("Enviado al Game Master"));
+      if (a === "disc-coop") modal("¿Te descubrieron?", "Si el Game Master lo confirma: −50 para ti y la cooperativa se cancela (tus compañeros quedan en 0).", [{ label: "Cancelar" }, { label: "Sí", primary: true, fn: () => req({ t: "disc", k: "coop", cid: c.cid }) }]);
+      if (a === "abandon-coop") modal("¿Abandonar la cooperativa?", `Pierdes ${ABANDON_PEN} puntos y se cancela para todos.`, [{ label: "Cancelar" }, { label: "Sí, abandonar", primary: true, fn: () => req({ t: "abandon", k: "coop", cid: c.cid }) }]);
+      if (a === "claim-spec") req({ t: "claim", k: "spec", mid: s.mid }).then(() => toast("Enviado al Game Master"));
+      if (a === "disc-spec") modal("¿Te descubrieron?", "Si el Game Master lo confirma, pierdes 50 puntos.", [{ label: "Cancelar" }, { label: "Sí", primary: true, fn: () => req({ t: "disc", k: "spec", mid: s.mid }) }]);
+      if (a === "accuse") { const t = $("#accT").value, x = ($("#accX").value || "").trim();
+        if (!t || x.length < 5) return toast("Elige a alguien y escribe su objetivo");
+        modal("¿Enviar acusación?", `Acusas a <b>${esc(nameOf(t))}</b>: «${esc(x)}».<br>Acierto +${ACC_OK}, fallo −${ACC_BAD}.`, [{ label: "Cancelar" }, { label: "Enviar", primary: true, fn: async () => {
+          await api.updatePlayer(GID(code), me.id, { acc: me.acc - 1, reqs: [...(me.reqs || []), { id: rid(8), at: Date.now(), t: "acc", target: t, text: x }] });
+          drafts.accT = ""; drafts.accX = ""; toast("Acusación enviada"); } }]); }
+    });
+  }
+
+  // ----- avisos -----
+  function notify() {
+    if ($(".modal") || g.status !== "play") return;
+    const seenKey = k => "sm-seen:" + me.id + ":" + k;
+    const m = me.mission && mById(g, me.mission.mid);
+    if (m && ls.get(seenKey("ind")) !== me.mission.mid + me.mission.at) { ls.set(seenKey("ind"), me.mission.mid + me.mission.at); buzz(); return modal("🕵️ Nueva misión individual", missionCard(m), [{ label: "Entendido", primary: true }]); }
+    const c = myCoop();
+    if (c && ls.get(seenKey("coop")) !== c.cid) { ls.set(seenKey("coop"), c.cid); const cm = mById(g, c.mid); buzz();
+      return modal("🤝 Misión cooperativa", `${missionCard(cm, `<p class="partners">Con: <b>${c.members.filter(id => id !== me.id).map(id => esc(nameOf(id))).join(" y ")}</b></p><p class="role"><b>Tu parte:</b> ${esc(cm.roles[c.roles[me.id]])}</p>`)}<p class="muted small">Tienen ${cm.mins} minutos. Tu misión individual sigue activa.</p>`, [{ label: "Entendido", primary: true }]); }
+    const s = me.special && mById(g, me.special.mid);
+    if (s && ls.get(seenKey("spec")) !== me.special.mid + me.special.at) { ls.set(seenKey("spec"), me.special.mid + me.special.at); buzz(); return modal("⭐ Misión especial", `${missionCard(s)}<p class="muted small">Tienes ${s.mins} minutos.</p>`, [{ label: "Entendido", primary: true }]); }
+    const seenRes = ls.get(seenKey("res")) || [];
+    const fresh = Object.entries(me.res || {}).filter(([id, v]) => !seenRes.includes(id) && v.note !== "Ya no aplicaba.");
+    if (fresh.length) { ls.set(seenKey("res"), [...seenRes, ...Object.keys(me.res || {})]); fresh.forEach(([id, v]) => { const r = (me.reqs || []).find(x => x.id === id); const what = r ? (r.t === "acc" ? "Tu acusación" : r.t === "claim" ? "Tu misión" : r.t === "disc" ? "Tu reporte" : "Tu solicitud") : "Solicitud"; toast(`${what}: ${v.ok ? "✅" : "❌"} ${v.note}`); }); }
+  }
+  const buzz = () => { try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {} };
+
+  // ----- Game Master -----
+  let showPts = false;
+  function gmHTML() {
+    const pend = players.flatMap(p => (p.reqs || []).filter(r => !(p.res || {})[r.id] && r.t !== "abandon").map(r => ({ p, r })));
+    const free = allMissions(g).filter(m => !(g.used || []).includes(m.id));
+    const act = (g.coops || []).filter(c => c.state === "active");
+    const reqHTML = ({ p, r }) => {
+      if (r.t === "acc") { const T = players.find(x => x.id === r.target), tc = T && activeCoop(g, T.id);
+        const opt = (lbl, val, m) => m ? `<button type="button" data-res="${esc(p.id)}|${esc(r.id)}|${val}" title="${esc(m.obj)}">${lbl}: ${esc(m.name)}</button>` : "";
+        return `<li class="req"><p><b>${esc(p.name)}</b> acusa a <b>${esc(T ? T.name : "?")}</b>: «${esc(r.text)}»</p>
+          <details><summary class="small">Ver misiones de ${esc(T ? T.name : "?")}</summary>${T && T.mission ? `<p class="small"><b>Individual:</b> ${esc(mById(g, T.mission.mid).name)} — ${esc(mById(g, T.mission.mid).obj)}${mById(g, T.mission.mid).disc ? "" : " (no descubrible)"}</p>` : ""}${tc ? `<p class="small"><b>Cooperativa:</b> ${esc(mById(g, tc.mid).name)} — ${esc(mById(g, tc.mid).obj)}</p>` : ""}${T && T.special ? `<p class="small"><b>Especial:</b> ${esc(mById(g, T.special.mid).name)} — ${esc(mById(g, T.special.mid).obj)}</p>` : ""}</details>
+          <div class="row">${T && T.mission && mById(g, T.mission.mid).disc ? opt("Acertó", "ind", mById(g, T.mission.mid)) : ""}${tc ? opt("Acertó", "coop", mById(g, tc.mid)) : ""}${T && T.special && mById(g, T.special.mid).disc ? opt("Acertó", "spec", mById(g, T.special.mid)) : ""}<button type="button" data-res="${esc(p.id)}|${esc(r.id)}|wrong">Falló (−${ACC_BAD})</button></div></li>`; }
+      const m = r.k === "coop" ? mById(g, ((g.coops || []).find(c => c.cid === r.cid) || {}).mid) : mById(g, r.mid);
+      return `<li class="req"><p><b>${esc(p.name)}</b> ${r.t === "claim" ? "dice que completó" : "reporta que lo descubrieron en"} la misión ${esc(KIND_TXT[r.k].toLowerCase())} <b>${esc(m ? m.name : "?")}</b></p>${m ? `<p class="small muted">${esc(m.obj)}</p>` : ""}
+        <div class="row"><button type="button" class="primary" data-res="${esc(p.id)}|${esc(r.id)}|ok">${r.t === "claim" ? `Aprobar (+${m ? m.pts : 0})` : `Confirmar (−${DISC_PEN})`}</button><button type="button" data-res="${esc(p.id)}|${esc(r.id)}|no">Rechazar</button></div></li>`;
+    };
+    return `
+      <section class="panel"><div class="phead"><h2>Partida ${esc(code)}</h2><span class="pill">${g.status === "lobby" ? "En espera" : g.paused ? "En pausa" : "En curso"}</span></div>
+        <p class="muted small">Los jugadores abren esta página y escriben el código <b>${esc(code)}</b>.</p>
+        ${g.status === "lobby" ? `<button type="button" class="primary wide" data-gm="start" ${players.length < 2 ? "disabled" : ""}>▶ Iniciar operación (${players.length} agentes)</button>` : ""}
+      </section>
+      <section class="panel"><div class="phead"><h2>Por validar</h2><span class="count">${pend.length}</span></div>
+        ${pend.length ? `<ul class="reqs">${pend.map(reqHTML).join("")}</ul>` : `<p class="muted small">Nada pendiente.</p>`}</section>
+      <section class="panel"><div class="phead"><h2>Agentes</h2><button type="button" class="ghost" data-gm="pts">${showPts ? "Ocultar puntos" : "Ver puntos"}</button></div>
+        <ul class="plist">${players.map(p => { const c = activeCoop(g, p.id); return `<li><div style="min-width:0"><div class="nm">${esc(p.name)}${p.id === g.gmPid ? " (GM)" : ""}${p.bot ? " 🤖" : ""}</div>
+          <div class="rl">${p.mission ? "Individual activa" : "Sin individual"}${c ? " · en cooperativa" : ""}${p.special ? " · especial" : ""}${showPts ? ` · <b>${p.points || 0} pts</b>` : ""}</div></div>
+          <div class="row">${p.mission ? `<button type="button" class="ghost small" data-cancel="${esc(p.id)}">Cancelar misión</button>` : ""}${showPts ? `<button type="button" class="ghost small" data-adj="${esc(p.id)}">±</button>` : ""}${p.bot ? `<a class="btn small" href="${esc(asLink(code, p.id))}" target="_blank" rel="noopener">Jugar como</a>` : ""}</div></li>`; }).join("")}</ul></section>
+      <section class="panel"><h2>Asignación</h2>
+        <label class="check"><input type="checkbox" data-gmc="autoAssign" ${g.autoAssign ? "checked" : ""}><span>Asignar misiones individuales automáticamente</span></label>
+        <label class="check"><input type="checkbox" data-gmc="paused" ${g.paused ? "checked" : ""}><span>Pausar asignaciones (las misiones activas siguen)</span></label>
+        <label class="check"><input type="checkbox" data-gmc="coopAuto" ${g.coopAuto ? "checked" : ""}><span>Cooperativas automáticas cada <input id="coopEvery" type="tel" value="${g.coopEvery || 25}" maxlength="2" style="width:52px;display:inline-block"> minutos</span></label>
+        <p class="muted small">Quedan ${free.filter(m => m.type === "ind").length} individuales, ${free.filter(m => m.type === "coop").length} cooperativas y ${free.filter(m => m.type === "spec").length} especiales sin usar.</p>
+        <h3>Asignar individual a mano</h3><div class="row"><select id="manP" data-keep>${players.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select><select id="manM" data-keep>${free.filter(m => m.type === "ind").map(m => `<option value="${esc(m.id)}">${esc(m.id)} · ${esc(m.name)} (${m.pts})</option>`).join("")}</select><button type="button" data-gm="manual">Asignar</button></div>
+        <p class="muted small">Si el jugador ya tenía una, se cancela sin penalización.</p></section>
+      <section class="panel"><div class="phead"><h2>Cooperativas</h2><span class="count">${act.length} activas</span></div>
+        ${act.map(c => `<p class="small"><b>${esc(mById(g, c.mid).name)}</b> · ${c.members.map(id => esc(nameOf(id))).join(", ")} · <span class="timer" data-ends="${c.endsAt}">${fmtT(secsLeft(c.endsAt))}</span> <button type="button" class="ghost small" data-cancoop="${esc(c.cid)}">Cancelar</button></p>`).join("")}
+        <div class="row"><select id="coopM" data-keep><option value="">Al azar</option>${free.filter(m => m.type === "coop").map(m => `<option value="${esc(m.id)}">${esc(m.id)} · ${esc(m.name)} (${m.size} personas)</option>`).join("")}</select><button type="button" data-gm="coop">Activar cooperativa</button></div>
+        <p class="muted small">Se eligen jugadores libres, priorizando a quienes han colaborado menos.</p></section>
+      <section class="panel"><h2>Misión especial</h2>
+        <div class="row"><select id="spP" data-keep>${players.filter(p => !p.special).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select><select id="spM" data-keep>${free.filter(m => m.type === "spec").map(m => `<option value="${esc(m.id)}">${esc(m.name)} (${m.pts}, ${m.mins} min · ${esc(m.when)})</option>`).join("")}</select><button type="button" data-gm="spec">Activar</button></div>
+        <p class="muted small">Se suma a su individual y cooperativa, con su propio tiempo.</p></section>
+      <section class="panel"><h2>Crear misión improvisada</h2>
+        <input id="cuN" data-keep maxlength="40" placeholder="Nombre"><textarea id="cuO" data-keep rows="2" maxlength="200" placeholder="Objetivo"></textarea>
+        <div class="row"><select id="cuP" data-keep><option value="100">100 pts</option><option value="200">200 pts</option><option value="300">300 pts</option><option value="500">500 pts</option></select><label class="check"><input type="checkbox" id="cuD" checked><span>Descubrible</span></label><button type="button" data-gm="custom">Crear</button></div>
+        <p class="muted small">Se agrega al banco de individuales.</p></section>
+      <section class="panel"><h2>🤖 Simulador</h2><p class="muted small">Agrega jugadores de prueba y usa «Jugar como» para ver su pantalla.</p>
+        <div class="row"><input id="botN" type="tel" value="4" maxlength="2" style="width:60px"><button type="button" data-gm="bots">Agregar bots</button>${players.some(p => p.bot) ? `<button type="button" class="ghost" data-gm="nobots">Quitar bots</button>` : ""}</div></section>
+      <section class="panel">${g.status === "play" ? `<button type="button" class="danger wide" data-gm="end">🏁 Terminar partida y revelar resultados</button>` : ""}</section>`;
+  }
+  function bindGM() {
+    $$("[data-res]").forEach(b => b.onclick = () => { const [pid, id, d] = b.dataset.res.split("|"); const p = players.find(x => x.id === pid), r = (p.reqs || []).find(x => x.id === id); b.disabled = true; resolve(code, g, players, p, r, d); });
+    $$("[data-gmc]").forEach(c => c.onchange = () => api.updateGame(GID(code), { [c.dataset.gmc]: c.checked, ...(c.dataset.gmc === "coopAuto" && c.checked ? { lastCoopAt: Date.now() } : {}) }));
+    const ce = $("#coopEvery"); if (ce) ce.onchange = () => api.updateGame(GID(code), { coopEvery: Math.max(5, Math.min(90, +ce.value || 25)) });
+    $$("[data-cancel]").forEach(b => b.onclick = () => { const p = players.find(x => x.id === b.dataset.cancel); modal("¿Cancelar su misión?", `Se cancela la misión individual de ${esc(p.name)} sin penalización.`, [{ label: "No" }, { label: "Sí, cancelar", primary: true, fn: () => api.updatePlayer(GID(code), p.id, { mission: null, hist: hpush(p, { mid: p.mission.mid, kind: "ind", res: "cancelada", pts: 0 }) }) }]); });
+    $$("[data-adj]").forEach(b => b.onclick = () => { const p = players.find(x => x.id === b.dataset.adj); const v = prompt(`Ajustar puntos de ${p.name} (ej. 50 o -50):`); const n = parseInt(v, 10); if (!n) return;
+      api.updatePlayer(GID(code), p.id, { points: (p.points || 0) + n, hist: hpush(p, { kind: "adj", res: "ajuste", pts: n }) }); });
+    $$("[data-cancoop]").forEach(b => b.onclick = () => { const c = (g.coops || []).find(x => x.cid === b.dataset.cancoop); const pt = {}; c.members.forEach(id => { const p = players.find(x => x.id === id); if (p) pt[id] = { hist: hpush(p, { mid: c.mid, kind: "coop", res: "cancelada", pts: 0 }) }; }); api.batch(GID(code), { coops: setCoop(g, c.cid, { state: "cancelada" }) }, pt); });
+    $$("[data-gm]").forEach(b => b.onclick = async () => {
+      const a = b.dataset.gm;
+      if (a === "start") await api.updateGame(GID(code), { status: "play", startedAt: Date.now(), lastCoopAt: Date.now() });
+      if (a === "pts") { showPts = !showPts; render(); }
+      if (a === "manual") { const p = players.find(x => x.id === $("#manP").value), m = mById(g, $("#manM").value); if (!p || !m) return;
+        const patch = { mission: { mid: m.id, at: Date.now() } }; if (p.mission) patch.hist = hpush(p, { mid: p.mission.mid, kind: "ind", res: "cancelada", pts: 0 });
+        await api.batch(GID(code), { used: [...new Set([...(g.used || []), m.id])] }, { [p.id]: patch }); toast(`Asignada a ${p.name}`); }
+      if (a === "coop") { const err = await startCoop(code, g, players, $("#coopM").value || null); toast(err || "Cooperativa activada"); }
+      if (a === "spec") { const p = players.find(x => x.id === $("#spP").value), m = mById(g, $("#spM").value); if (!p || !m) return toast("Elige jugador y misión");
+        await api.batch(GID(code), { used: [...new Set([...(g.used || []), m.id])] }, { [p.id]: { special: { mid: m.id, at: Date.now(), endsAt: Date.now() + m.mins * 60000 } } }); toast(`Especial para ${p.name}`); }
+      if (a === "custom") { const n = ($("#cuN").value || "").trim(), o = ($("#cuO").value || "").trim(); if (!n || !o) return toast("Escribe nombre y objetivo");
+        const m = { id: "C" + rid(4).toUpperCase(), type: "ind", cat: "Improvisada", name: n, pts: +$("#cuP").value, disc: $("#cuD").checked, obj: o };
+        await api.updateGame(GID(code), { custom: [...(g.custom || []), m] }); drafts.cuN = drafts.cuO = ""; toast("Misión creada"); }
+      if (a === "bots") { const k = Math.max(1, Math.min(12, +$("#botN").value || 4)), start = players.filter(p => p.bot).length; for (let i = 1; i <= k; i++) await api.addPlayer(GID(code), newPlayer(`Bot ${start + i}`, true)); toast(`${k} bots agregados`); }
+      if (a === "nobots") for (const p of players.filter(x => x.bot)) await api.removePlayer(GID(code), p.id);
+      if (a === "end") modal("¿Terminar la partida?", "Se revela la clasificación, todas las misiones y los premios.", [{ label: "Cancelar" }, { label: "Terminar", primary: true, fn: () => api.updateGame(GID(code), { status: "done", endedAt: Date.now() }) }]);
+    });
+  }
+
+  // ----- resultados -----
+  function resultsHTML() {
+    const rank = players.slice().sort((a, b) => (b.points || 0) - (a.points || 0));
+    const count = (p, f) => (p.hist || []).filter(f).length;
+    const award = (title, desc, f) => { const best = Math.max(0, ...players.map(f)); const w = best > 0 ? players.filter(p => f(p) === best) : []; return `<li><b>${title}</b><span>${desc}</span><em>${w.length ? w.map(p => esc(p.name)).join(", ") + ` (${best})` : "—"}</em></li>`; };
+    return `<section class="panel"><h2>🏆 Clasificación final</h2><ol class="rank">${rank.map((p, i) => `<li class="${p.id === me.id ? "me" : ""}"><span>${i + 1}. ${esc(p.name)}</span><b>${p.points || 0}</b></li>`).join("")}</ol></section>
+      <section class="panel"><h2>Premios</h2><ul class="awards">
+        ${award("Taskmaster", "Mayor puntuación", p => Math.max(0, p.points || 0))}
+        ${award("Undercover Agent", "Más misiones completadas sin ser descubierto", p => count(p, e => e.res === "completada"))}
+        ${award("Sherlock Holmes", "Más acusaciones correctas", p => count(p, e => e.res === "acusación correcta"))}
+        ${award("Agent of Chaos", "Más especiales completadas", p => count(p, e => e.kind === "spec" && e.res === "completada"))}
+        ${award("Partner in Crime", "Más cooperativas completadas", p => count(p, e => e.kind === "coop" && e.res === "completada"))}
+        ${award("Mission Impossible", "Más misiones abandonadas o cambiadas", p => count(p, e => e.res === "abandonada" || e.res === "cambiada"))}
+      </ul></section>
+      <section class="panel"><h2>Expedientes revelados</h2>${rank.map(p => `<details><summary><b>${esc(p.name)}</b> · ${p.points || 0} pts</summary>${histHTML(p)}</details>`).join("")}</section>
+      ${isGM ? `<button type="button" class="ghost" id="reopen">Reabrir la partida</button>` : ""}`;
+  }
+
+  app().innerHTML = `<div class="narrow"><div class="panel wait"><div class="pulse"></div><p>Abriendo expediente…</p></div></div>`;
+  unsubs.push(api.watchGame(GID(code), x => { g = x; ld.g = true; render(); }));
+  unsubs.push(api.watchPlayers(GID(code), l => { players = l.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0)); ld.p = true; render(); }));
+  // Relojes y director.
+  const tick = setInterval(() => {
+    $$("[data-ends]").forEach(el => el.textContent = fmtT(secsLeft(+el.dataset.ends)));
+    if (isGM && ld.g && ld.p && g) director(code, g, players);
+  }, 1000);
+  unsubs.push(() => clearInterval(tick));
+  const onClosed = () => { if (me && g) notify(); };
+  window.addEventListener("sm-modal-closed", onClosed); unsubs.push(() => window.removeEventListener("sm-modal-closed", onClosed));
+  let wake = null; const askWake = async () => { try { if ("wakeLock" in navigator && !document.hidden) wake = await navigator.wakeLock.request("screen"); } catch (e) {} };
+  askWake(); const onVis = () => { if (!document.hidden) askWake(); }; document.addEventListener("visibilitychange", onVis);
+  unsubs.push(() => { document.removeEventListener("visibilitychange", onVis); try { wake && wake.release(); } catch (e) {} });
+}
+
+if (myPlayer()) go(mainView); else go(home);
+
+})();
+</script>
+</body>
+</html>
