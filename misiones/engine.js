@@ -34,11 +34,12 @@ async function startCoop(code, g, players, mid, memberIds, opts = {}) {
   }
   let members = memberIds && memberIds.length ? memberIds : null;
   if (!members) {
-    const last = (g.lastTeams || []).slice(-3).map(t => t.slice().sort().join("|"));
+    const teamKey = ids => ids.slice().sort().join("|"); // Firestore no admite listas dentro de listas: los equipos se guardan como texto
+    const last = (g.lastTeams || []).slice(-3).map(t => Array.isArray(t) ? teamKey(t) : t);
     const cand = shuffle(free).sort((a, b) => (a.coopCount || 0) - (b.coopCount || 0));
     members = cand.slice(0, m.size).map(p => p.id);
     // evitar repetir el mismo equipo reciente si hay alternativa
-    if (last.includes(members.slice().sort().join("|")) && cand.length > m.size) members = [cand[0], ...cand.slice(m.size, m.size + 1), ...cand.slice(1, m.size - 1)].slice(0, m.size).map(p => p.id);
+    if (last.includes(teamKey(members)) && cand.length > m.size) members = [cand[0], ...cand.slice(m.size, m.size + 1), ...cand.slice(1, m.size - 1)].slice(0, m.size).map(p => p.id);
   }
   if (members.length < m.size) return `Esta cooperativa necesita ${m.size} jugadores libres.`;
   if (members.some(id => activeCoop(g, id))) return "Alguno de esos jugadores ya está en una cooperativa.";
@@ -46,7 +47,7 @@ async function startCoop(code, g, players, mid, memberIds, opts = {}) {
   if (m.roleSel !== "eleccion_unica_o_gm") order.forEach((id, i) => roleOf[id] = i); // simétricas: sin elección
   const coop = { cid: rid(8), mid: m.id, members: order, roleOf, accepted: {}, at: Date.now(), inviteUntil: Date.now() + cfg(g, "inviteMins") * 60000, state: "invite", contract: opts.contract || null, by: opts.by || null, cost: opts.cost || 0 };
   if (opts.autoAccept) coop.accepted[opts.autoAccept] = true;
-  await api.updateGame(GID(code), { coops: [...(g.coops || []), coop], used: [...new Set([...(g.used || []), m.id])], lastCoopAt: Date.now(), lastTeams: [...(g.lastTeams || []), order].slice(-6) });
+  await api.updateGame(GID(code), { coops: [...(g.coops || []), coop], used: [...new Set([...(g.used || []), m.id])], lastCoopAt: Date.now(), lastTeams: [...(g.lastTeams || []).filter(t => typeof t === "string"), order.slice().sort().join("|")].slice(-6) });
   return "";
 }
 function processCoops(code, g, players) {
