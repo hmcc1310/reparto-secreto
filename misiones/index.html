@@ -93,6 +93,19 @@ details > summary { cursor: pointer; font-weight: 600; }
 .menuopt { background: var(--surface2); border-radius: 8px; padding: 8px; } .big { font-size: 1.4rem; font-weight: 700; color: var(--acc); }
 .pend { color: var(--acc); }
 details > summary { padding: 2px 0; }
+/* V4 */
+.pausebar { background: #2a2310; border: 1px solid var(--acc); color: var(--acc); border-radius: 8px; padding: 8px 12px; margin: 0; font-weight: 600; font-size: .9rem; }
+.endbar { border: 2px solid var(--red); border-radius: 8px; padding: 10px; display: grid; gap: 8px; }
+.tabs.four { grid-template-columns: repeat(4, 1fr); } .tabs.four button { padding: 8px 4px; font-size: .82rem; }
+.trk { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--surface2); border-radius: 8px; padding: 8px 10px; font-size: .9rem; }
+.trk .timer { font-size: 1rem; }
+.rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rule { background: var(--surface2); border: 1px solid var(--line); border-left: 3px solid var(--acc); border-radius: 8px; padding: 10px; display: grid; gap: 4px; }
+.rule p { margin: 0; } .rule .timer { font-size: .95rem; } .rtext { font-size: 1.05rem; font-weight: 600; }
+.actbox { background: #10202a; border: 1px solid var(--coop); border-radius: 8px; padding: 10px; display: grid; gap: 6px; } .actbox p { margin: 0; }
+.chat { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; max-height: 220px; overflow: auto; font-size: .9rem; }
+.chat li { background: var(--surface2); border-radius: 8px; padding: 6px 10px; } .chat li.mine { background: #1a2a44; }
+.names.small label { font-size: .85rem; }
 </style>
 </head>
 <body>
@@ -183,7 +196,9 @@ let api;
 try { api = window.FIREBASE_CONFIG && window.firebase ? firebaseApi(window.FIREBASE_CONFIG) : localApi(); }
 catch (e) { console.error(e); api = localApi(); }
 </script>
-<script src="data.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="data.js?v=4"></script>
+<script src="core.js?v=4"></script>
+<script src="engine.js?v=4"></script>
+<script src="ui.js?v=4"></script>
 </body>
 </html>

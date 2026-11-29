@@ -12,6 +12,10 @@ En la sala del anfitrión, sección «🤖 Simulador»: «Agregar bots» crea ju
 ## Secret Missions (`misiones/`)
 Segundo juego: https://hmcc1310.github.io/reparto-secreto/misiones/
 - `misiones/index.html`: estilos, conexión a Firebase y utilidades compartidas.
-- `misiones/data.js`: banco de 80 misiones y tipo de protección propuesto (infiltración / protegida / bonificación), editable por partida desde el panel del Game Master.
-- `misiones/app.js`: lógica (misiones, acusaciones, créditos, Black Market, cajas, eventos, resultados).
+- `misiones/data.js`: banco V3 de 329 misiones (165 individuales, 84 cooperativas, 80 especiales) y bancos V4 de Activity Cards (11), Master Cards (17) y Moose Rules (30). Conserva las 80 misiones antiguas solo para mostrar historiales.
+- `misiones/core.js`: constantes, configuración editable por partida (`g.cfg`), módulos y presets, catálogo de la tienda y reglas de visibilidad de las Moose Rules.
+- `misiones/engine.js`: lo que corre en el celular del Game Master (director cada segundo, invitaciones a cooperativas, validaciones, poderes, reglas, títulos, actividades, pausa global y fin de partida).
+- `misiones/ui.js`: pantallas del jugador, panel del Game Master (Solicitudes, Partida, Módulos, Ajustes) y resultados.
+
+Sin servidor: la visibilidad limitada de las reglas se respeta en pantalla y los enfriamientos de cada jugador se guardan en Firestore (sobreviven a recargar), pero el texto de la regla sí llega al celular.
 - Las partidas se guardan en `games/SM-<código>`; el celular del Game Master dirige la partida.
