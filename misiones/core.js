@@ -5,7 +5,9 @@
 // Saldos en dos partes para evitar choques: puntos = points (GM) + ptsSelf (jugador); créditos = credits (GM) + crSelf (jugador).
 
 const MISSIONS = window.SM_MISSIONS, LEGACY = window.SM_LEGACY || [], V3CFG = window.SM_V3CFG || {};
-const ACTIVITIES = window.SM_ACTIVITIES || [], MASTERS = window.SM_MASTERS || [], RULE_BANK = window.SM_RULES || [];
+// Textos del banco: primera letra en mayúscula y punto final.
+const tidy = t => { t = String(t || "").trim(); if (!t) return t; t = t[0].toUpperCase() + t.slice(1); return /[.!?»)]$/.test(t) ? t : t + "."; };
+const ACTIVITIES = (window.SM_ACTIVITIES || []).map(a => ({ ...a, instr: tidy(a.instr) })), MASTERS = (window.SM_MASTERS || []).map(m => ({ ...m, instr: tidy(m.instr) })), RULE_BANK = window.SM_RULES || [];
 const GID = code => "SM-" + code;
 const PEN_ABANDON = 25, START_CREDITS = 50;
 

@@ -107,6 +107,7 @@ details > summary { padding: 2px 0; }
 .chat li { background: var(--surface2); border-radius: 8px; padding: 6px 10px; } .chat li.mine { background: #1a2a44; }
 .names.small label { font-size: .85rem; }
 .notebar { width: 100%; background: #2a2310; border-color: var(--acc); color: var(--acc); }
+.spect { background: var(--surface2); border: 1px dashed var(--muted); border-radius: 8px; padding: 8px 10px; display: grid; gap: 6px; }
 .howto { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px dashed var(--line); } .howto:last-child { border-bottom: 0; } .howto p { margin: 0; font-size: .92rem; }
 </style>
 </head>
@@ -159,7 +160,9 @@ function firebaseApi(cfg) {
     async saveTemplate(t) { const id = rid(); await fs.collection("templates").doc(id).set(clean(t)); return id; },
     deleteTemplate: id => fs.collection("templates").doc(id).delete(),
     async listGames() { const q = await fs.collection("games").get(); return q.docs.map(d => ({ code: d.id, ...d.data() })); },
-    async deleteGame(code) { const q = await P(code).get(); const b = fs.batch(); q.docs.forEach(d => b.delete(d.ref)); b.delete(G(code)); await b.commit(); }
+    async deleteGame(code) { const q = await P(code).get(); const b = fs.batch(); q.docs.forEach(d => b.delete(d.ref)); b.delete(G(code)); await b.commit(); },
+    // Turno de "director": documento aparte (nadie lo escucha) que se lee y escribe en una transacción.
+    lease: (code, decide) => fs.runTransaction(async t => { const ref = G(code); const s = await t.get(ref); const cur = s.exists ? s.data() : null; const next = decide(cur); if (next) t.set(ref, clean(next)); return { cur, won: !!next }; })
   };
 }
 function localApi() {
@@ -191,16 +194,17 @@ function localApi() {
     async saveTemplate(t) { const db = read(); const id = rid(); db.templates[id] = clean(t); write(db); return id; },
     async deleteTemplate(id) { const db = read(); delete db.templates[id]; write(db); },
     async listGames() { return Object.entries(read().games).map(([code, g]) => ({ code, ...gameOf(g) })); },
-    async deleteGame(code) { const db = read(); delete db.games[code]; write(db); }
+    async deleteGame(code) { const db = read(); delete db.games[code]; write(db); },
+    async lease(code, decide) { const db = read(); db.leases = db.leases || {}; const cur = db.leases[code] || null; const next = decide(cur); if (next) { db.leases[code] = clean(next); ls.set(K, db); } return { cur, won: !!next }; }
   };
 }
 let api;
 try { api = window.FIREBASE_CONFIG && window.firebase ? firebaseApi(window.FIREBASE_CONFIG) : localApi(); }
 catch (e) { console.error(e); api = localApi(); }
 </script>
-<script src="data.js?v=5"></script>
-<script src="core.js?v=5"></script>
-<script src="engine.js?v=5"></script>
-<script src="ui.js?v=5"></script>
+<script src="data.js?v=6"></script>
+<script src="core.js?v=6"></script>
+<script src="engine.js?v=6"></script>
+<script src="ui.js?v=6"></script>
 </body>
 </html>

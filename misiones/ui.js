@@ -142,6 +142,19 @@ const T = (endsAt, g) => `<span class="timer" data-ends="${endsAt}">${fmtT(secsL
 function mainView() {
   const ps = myPlayer(); if (!ps) return go(home);
   const code = ps.code, hs = myHost(), isGM = !AS && hs && hs.code === code;
+  // Solo un aparato dirige (asigna, vence tiempos, mueve bots). Si se apaga, otro toma el turno.
+  // Se usa un contador de latidos en vez de la hora, para no depender de que los relojes de los aparatos coincidan.
+  const DEV = (() => { try { let d = sessionStorage.getItem("sm-dev"); if (!d) { d = rid(10); sessionStorage.setItem("sm-dev", d); } return d; } catch (e) { return rid(10); } })(), BEAT = 15000, STALE = 45000; let leader = false, leaseSeen = { beat: null, at: 0 }, leaseBusy = false, leaseLast = 0;
+  const leaseTick = async (force = false) => {
+    if (!isGM || leaseBusy || (!force && Date.now() - leaseLast < BEAT)) return; leaseBusy = true; leaseLast = Date.now();
+    try {
+      const r = await api.lease(GID(code) + "-lease", cur => {
+        if (!cur || cur.dev === DEV || force) return { dev: DEV, beat: ((cur && cur.beat) || 0) + 1, createdAt: (cur && cur.createdAt) || Date.now() };
+        if (leaseSeen.beat !== cur.beat) { leaseSeen = { beat: cur.beat, at: Date.now() }; return null; }
+        return Date.now() - leaseSeen.at > STALE ? { dev: DEV, beat: (cur.beat || 0) + 1, createdAt: cur.createdAt || Date.now() } : null; });
+      const was = leader; leader = r.won; if (was !== leader && ld.g && ld.p) render();
+    } catch (e) { console.error(e); } finally { leaseBusy = false; }
+  };
   let g = null, players = [], me = null, ld = { g: false, p: false }, tab = (isGM && ls.get("sm-tab")) || "me", gsub = ls.get("sm-gsub") || "reqs", showPts = false, lastSig = "";
   const P = id => players.find(p => p.id === id);
   const nameOf = id => (P(id) || {}).name || "?";
@@ -166,6 +179,7 @@ function mainView() {
     $("#home").onclick = () => go(home);
     $$("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; ls.set("sm-tab", tab); render(); });
     if (g.status !== "done") { if (tab === "gm" && isGM) bindGM(); else bindPlayer(); }
+    const sc = $("#statsCsv"); if (sc) sc.onclick = downloadStats;
     const ro = $("#reopen"); if (ro) ro.onclick = () => api.updateGame(GID(code), { status: "play", endTriggered: g.endTriggered || Date.now(), endDismissed: true });
     notify();
   };
@@ -525,6 +539,7 @@ function mainView() {
     const subs = [["reqs", `Solicitudes${pendingCount() ? " · " + pendingCount() : ""}`], ["game", "Partida"], ["mods", "Módulos"], ["cfg", "Ajustes"]];
     const es = g.status === "play" ? endStatus(g, players) : null;
     return `<section class="panel"><div class="phead"><h2>Partida ${esc(code)}</h2><span class="pill">${g.status === "lobby" ? "En espera" : isClosing(g) ? "Cerrando" : gPaused(g) ? "En pausa" : "En curso"}${g.startedAt ? ` · ⏱ ${fmtT(Math.floor(gameClock(g) / 1000))}` : ""}</span></div>
+        ${!leader && g.status !== "lobby" ? `<div class="spect"><b>👀 Otro aparato está dirigiendo esta partida.</b><span class="small muted">Aquí puedes validar y usar el panel normal. Si el otro aparato se apaga o se cierra, este toma el control solo en menos de un minuto.</span><button type="button" class="small" data-gm="takeover">Dirigir desde este aparato</button></div>` : ""}
         ${(g.v || 2) < 4 ? `<p class="pending small">⚠️ Esta partida se creó con una versión anterior. Para usar todo lo nuevo, crea una partida nueva.</p>` : ""}
         ${g.status === "lobby" ? `<p class="muted small">Los jugadores abren esta página y escriben el código <b>${esc(code)}</b>.</p><button type="button" class="primary wide" data-gm="start" ${players.length < 2 ? "disabled" : ""}>▶ Iniciar operación (${players.length} agentes)</button>` : ""}
         ${g.status === "play" ? `<button type="button" class="wide ${gPaused(g) ? "primary" : ""}" data-gm="gpause">${gPaused(g) ? "▶ Reanudar la partida" : "⏸ Pausa global (detiene todos los relojes)"}</button>` : ""}
@@ -743,6 +758,7 @@ function mainView() {
       const a = b.dataset.gm, now = Date.now();
       if (a === "start") await api.updateGame(GID(code), { status: "play", startedAt: now, lastCoopAt: now, lastSpecAt: now, lastRuleAt: now, lastMasterAt: now, gpause: { on: false, at: 0, total: 0 } });
       if (a === "gpause") await setGlobalPause(code, g, players, !gPaused(g));
+      if (a === "takeover") { await leaseTick(true); toast(leader ? "Ahora este aparato dirige la partida" : "No se pudo tomar el control"); }
       if (a === "pts") { showPts = !showPts; render(); }
       if (a === "end") modal("¿Terminar la partida?", "Se revela la clasificación, todas las misiones y los premios. Las solicitudes pendientes no puntúan.", [{ label: "Cancelar" }, { label: "Terminar", primary: true, fn: () => void api.updateGame(GID(code), { status: "done", endedAt: Date.now() }) }]);
       if (a === "review") modal("¿Cerrar con revisión?", "Nadie podrá hacer nada nuevo. Cuando resuelvas las solicitudes pendientes, la partida se cerrará sola.", [{ label: "Cancelar" }, { label: "Cerrar", primary: true, fn: () => void api.updateGame(GID(code), { status: "closing", endTriggered: now }) }]);
@@ -806,6 +822,40 @@ function mainView() {
     });
   }
 
+  // ----- estadísticas de misiones (qué se saltó, completó o descubrió) -----
+  function missionStats() {
+    const st = {}, get = mid => st[mid] = st[mid] || { mid, asignada: 0, completada: 0, cambiada: 0, material: 0, incomoda: 0, abandonada: 0, descubierta: 0, expirada: 0, rechazada: 0 };
+    players.forEach(p => (p.hist || []).forEach(e => { if (!e.mid || !mById(g, e.mid)) return; const x = get(e.mid);
+      if (e.res === "completada") x.completada++;
+      else if (e.res === "cambiada" || e.res === "interferida") x.cambiada++;
+      else if (e.res === "cancelada" && e.note === "Falta de material") x.material++;
+      else if (e.res === "cancelada" && e.note === "Me incomoda") x.incomoda++;
+      else if (e.res === "abandonada") x.abandonada++;
+      else if (e.res === "descubierta") x.descubierta++;
+      else if (e.res === "expirada") x.expirada++; }));
+    (g.coops || []).forEach(c => { if (!mById(g, c.mid)) return; if (c.state === "rechazada" || c.state === "sin respuesta") get(c.mid).rechazada++; });
+    players.forEach(p => ["mission", "mission2", "special"].forEach(k => { const m = p[k]; if (m && mById(g, m.mid)) get(m.mid); }));
+    return Object.values(st).map(x => ({ ...x, saltos: x.cambiada + x.material + x.incomoda + x.abandonada + x.rechazada }));
+  }
+  function missionStatsHTML() {
+    const list = missionStats(), name = mid => esc((mById(g, mid) || {}).name || mid);
+    const top = (f, n = 5) => list.filter(x => f(x) > 0).sort((a, b) => f(b) - f(a)).slice(0, n);
+    const ul = (rows, f, detail) => rows.length ? `<ul class="hist">${rows.map(x => `<li><span>${name(x.mid)} <span class="small muted">${esc(x.mid)}</span>${detail ? `<br><span class="small muted">${detail(x)}</span>` : ""}</span><b>${f(x)}</b></li>`).join("")}</ul>` : `<p class="small muted">Ninguna.</p>`;
+    const why = x => [x.cambiada && `${x.cambiada} cambio${x.cambiada > 1 ? "s" : ""}`, x.material && `${x.material} por falta de material`, x.incomoda && `${x.incomoda} por incomodidad`, x.abandonada && `${x.abandonada} abandono${x.abandonada > 1 ? "s" : ""}`, x.rechazada && `${x.rechazada} invitación rechazada`].filter(Boolean).join(" · ");
+    return `<section class="panel"><h2>📊 Estadísticas de misiones</h2>
+      <h3>Las más saltadas</h3>${ul(top(x => x.saltos), x => x.saltos, why)}
+      <h3>Las más completadas</h3>${ul(top(x => x.completada), x => x.completada)}
+      <h3>Las más descubiertas</h3>${ul(top(x => x.descubierta, 3), x => x.descubierta)}
+      ${isGM ? `<button type="button" class="ghost" id="statsCsv">⬇️ Descargar todas las estadísticas (Excel/CSV)</button><p class="small muted">Guárdalo si quieres comparar entre fiestas: las partidas viejas se borran solas a los pocos días.</p>` : ""}</section>`;
+  }
+  function downloadStats() {
+    const cols = [["mid", "ID"], ["name", "Misión"], ["tipo", "Tipo"], ["cat", "Categoría"], ["completada", "Completada"], ["saltos", "Saltada (total)"], ["cambiada", "Cambiada"], ["material", "Falta de material"], ["incomoda", "Incomodidad"], ["abandonada", "Abandonada"], ["rechazada", "Invitación rechazada"], ["descubierta", "Descubierta"], ["expirada", "Tiempo agotado"]];
+    const rows = missionStats().map(x => { const m = mById(g, x.mid) || {}; return { ...x, name: m.name, tipo: { ind: "Individual", coop: "Cooperativa", spec: "Especial" }[m.type] || "", cat: m.cat }; }).sort((a, b) => b.saltos - a.saltos);
+    const q = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
+    const csv = "\ufeff" + [cols.map(c => q(c[1])).join(","), ...rows.map(r => cols.map(c => q(r[c[0]])).join(","))].join("\r\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = `secret-missions-${code}-estadisticas.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
   // ----- resultados -----
   function resultsHTML() {
     const rank = players.slice().sort((a, b) => totalPts(b) - totalPts(a)), places = RANKS(rank);
@@ -826,6 +876,7 @@ function mainView() {
       </ul></section>
       <section class="panel"><h2>Estadísticas</h2><ul class="hist">${rank.map(p => `<li><span>${esc(p.name)}</span><span class="small">${count(p, e => e.res === "completada")} completadas · ${count(p, e => e.kind === "acc")} acusaciones (${count(p, e => e.res === "acusación correcta")} ✓) · ${powersUsed(p)} compras · ${count(p, e => e.res === "infracción")} sanciones · ${totalCr(p)} cr sin usar</span></li>`).join("")}</ul>
         ${(g.rules || []).length ? `<p class="small muted">Reglas usadas: ${(g.rules || []).length} · Títulos: ${(g.masters || []).length} · Actividades: ${(g.actLog || []).length}</p>` : ""}</section>
+      ${missionStatsHTML()}
       <section class="panel"><h2>Expedientes revelados</h2>${rank.map(p => `<details><summary><b>${esc(p.name)}</b> · ${totalPts(p)} pts</summary>${histHTML(p)}</details>`).join("")}</section>
       ${isGM ? `<button type="button" class="ghost" id="reopen">Reabrir la partida</button>` : ""}`;
   }
@@ -835,7 +886,8 @@ function mainView() {
   unsubs.push(api.watchPlayers(GID(code), l => { players = l.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0)); ld.p = true; render(); }));
   const tick = setInterval(() => {
     if (g && !gPaused(g)) $$("[data-ends]").forEach(el => el.textContent = fmtT(secsLeft(+el.dataset.ends)));
-    if (isGM && ld.g && ld.p && g) { director(code, g, players); botPilot(code, g, players); }
+    if (isGM) leaseTick();
+    if (isGM && leader && ld.g && ld.p && g) { director(code, g, players); botPilot(code, g, players); }
     if (g && me && !$(".modal") && visSig() !== lastSig) render();
   }, 1000);
   unsubs.push(() => clearInterval(tick));
