@@ -31,7 +31,7 @@ const missionCard = (g, m, extra = "", opts = {}) => { if (!m) return ""; const 
   <p class="meta"><b>${TYPE_TXT[t]}${t === "bonus" ? ` (+${stealthOf(m) || 50})` : ""}:</b> ${TYPE_HELP[t]}${opts.bonusLost ? " <b>(Ya perdiste el bono.)</b>" : ""}${m.direct && DIRECT_TXT[m.direct] ? ` ${DIRECT_TXT[m.direct]}` : ""}${m.freeSkip ? " Puedes cambiarla gratis." : ""}</p></div>`; };
 
 // ---------- inputs que no se borran al refrescar ----------
-const drafts = {}, openSet = new Set();
+const drafts = {}, openSet = new Set(), closedSet = new Set();
 function keepInputs(root, fn) {
   $$("[data-keep]", root).forEach(el => { if (!el.dataset.reset) drafts[el.id] = el.type === "checkbox" || el.type === "radio" ? el.checked : el.value; });
   const focus = document.activeElement && document.activeElement.id;
@@ -39,7 +39,7 @@ function keepInputs(root, fn) {
   $$("[data-keep]", root).forEach(el => { const ck = el.type === "checkbox" || el.type === "radio";
     if (drafts[el.id] != null) { if (ck) el.checked = drafts[el.id]; else el.value = drafts[el.id]; }
     const save = () => { delete el.dataset.reset; drafts[el.id] = ck ? el.checked : el.value; }; el.addEventListener("input", save); el.addEventListener("change", save); });
-  $$("details[data-k]", root).forEach(d => { if (openSet.has(d.dataset.k)) d.open = true; d.addEventListener("toggle", () => { const was = openSet.has(d.dataset.k); d.open ? openSet.add(d.dataset.k) : openSet.delete(d.dataset.k); if (d.dataset.lazy && d.open && !was) window.dispatchEvent(new Event("sm-rerender")); }); });
+  $$("details[data-k]", root).forEach(d => { if (openSet.has(d.dataset.k)) d.open = true; else if (closedSet.has(d.dataset.k)) d.open = false; d.addEventListener("toggle", () => { const was = openSet.has(d.dataset.k); if (d.open) { openSet.add(d.dataset.k); closedSet.delete(d.dataset.k); } else { openSet.delete(d.dataset.k); closedSet.add(d.dataset.k); } if (d.dataset.lazy && d.open && !was) window.dispatchEvent(new Event("sm-rerender")); }); });
   if (focus && $("#" + focus)) $("#" + focus).focus();
 }
 // Olvida lo escrito: el campo vuelve a su valor original en el siguiente pintado (o queda vacío si es de texto libre).
@@ -50,6 +50,26 @@ let unsubs = [];
 const app = () => $("#app");
 function go(fn, ...a) { unsubs.forEach(u => { try { u(); } catch (e) {} }); unsubs = []; window.scrollTo(0, 0); fn(...a); }
 const demoNote = () => api.demo ? `<p class="demo">Modo de prueba: todo se guarda solo en este navegador.</p>` : "";
+
+
+// ---------- guía para invitados ----------
+// Se adapta a los módulos activos de la partida (sin partida, muestra todo).
+function howtoHTML(g) {
+  const on = k => !g || modOn(g, k), iv = g ? ((cfg(g, "rules.vis") || {}).interval || 5) : 5;
+  const sec = (t, b) => `<div class="howto"><b>${t}</b><p>${b}</p></div>`;
+  return [
+    sec("🎯 La idea", "Cada quien recibe <b>misiones secretas</b> en su celular. Cúmplelas durante la fiesta sin que nadie se dé cuenta. Gana quien junte más <b>puntos</b>."),
+    on("secret") && sec("🕵️ Tus misiones", "Siempre tienes una <b>individual</b>. A veces te llega una <b>invitación a cooperativa</b> (con otros, es voluntaria) o una <b>especial</b> con reloj. Cuando la logres, toca <b>✅ La completé</b> y el Game Master la valida."),
+    on("secret") && sec("🔄 Cambiar de misión", "Tienes 3 cambios gratis; después cuesta 25 puntos. Si te falta material o te incomoda, toca <b>No puedo hacerla</b> y el Game Master te la cambia sin castigo."),
+    on("secret") && sec("🛡️ ¿Y si me descubren?", "<b>Infiltración:</b> si te descubren, pierdes 50 y se cancela. <b>Protegida:</b> no pierdes nada. <b>Bonificación:</b> si nadie te descubre, ganas puntos extra."),
+    on("acc") && sec("🔎 Acusar", "¿Sospechas de alguien? Escribe <b>cuál crees que es su misión</b> (no basta con «está haciendo algo raro»). Si aciertas ganas puntos; si fallas no pierdes nada, pero gastas uno de tus 5 intentos. Nadie sabe quién lo acusó."),
+    on("shop") && sec("🛒 Créditos y Black Market", "Ganas créditos con cada misión. Úsalos en la tienda para comprar ventajas (inmunidad, cambios, cajas sorpresa…). Los créditos no cuentan para ganar."),
+    on("rules") && sec("📜 Reglas para todos", `De vez en cuando aparece una <b>regla global</b> (ej. «nadie puede decir sí»). Al principio se ve unos segundos; luego se oculta y puedes <b>consultarla cada ${iv} minutos</b> en la sección <b>Público</b>. Si ves a alguien romperla, toca <b>🚨 Reportar</b>.`),
+    on("master") && sec("👑 Títulos", "Algunos jugadores reciben un <b>título público</b> con un poder especial durante unos minutos (por ejemplo, prohibir una palabra). Lo ves en <b>Público</b>."),
+    on("act") && sec("🎲 Actividades", "El Game Master puede lanzar mini juegos rápidos para todos. Ganar o perder da o quita puntos."),
+    sec("🤫 Consejo", "No enseñes tu pantalla. Si te llega un aviso, léelo con discreción.")
+  ].filter(Boolean).join("");
+}
 
 // ---------- inicio ----------
 function home(msg) {
@@ -71,6 +91,7 @@ function home(msg) {
       <details><summary>Recuperar mi panel en otro celular</summary>
         <form id="rec" class="row"><input id="rCode" maxlength="4" placeholder="Código" style="text-transform:uppercase;flex:1"><input id="rPin" type="tel" maxlength="4" placeholder="PIN" style="flex:1"><button type="submit">Recuperar</button></form><p class="err" id="rErr"></p></details>
     </div>
+    <details class="panel"><summary>📖 Cómo se juega</summary>${howtoHTML(null)}</details>
     <p class="muted small center"><a href="../">← Reparto Secreto</a></p></div>`;
   const b = $("#back"); if (b) b.onclick = () => go(mainView);
   const bh = $("#backHost"); if (bh) bh.onclick = () => go(mainView);
@@ -178,7 +199,8 @@ function mainView() {
   }
   function playerHTML() {
     if (g.status === "lobby") return `<div class="panel"><h2>Agente ${esc(me.name)}</h2><div class="wait"><div class="pulse"></div><p>Esperando a que el Game Master inicie la operación…</p></div>
-      <p class="muted small">Dentro: ${players.map(p => esc(p.name)).join(", ")}</p></div>`;
+      <p class="muted small">Dentro: ${players.map(p => esc(p.name)).join(", ")}</p></div>
+      <details class="panel" data-k="howto" open><summary>📖 Cómo se juega (léelo mientras empieza)</summary>${howtoHTML(g)}</details>`;
     if (me.out) return `<div class="panel"><h2>Fuera de la operación</h2></div>`;
     const sec = modOn(g, "secret");
     return `<div class="stats"><div><b>${totalPts(me)}</b><span>puntos</span></div><div><b>${totalCr(me)}</b><span>créditos</span></div><div><b>${freeSwaps(me)}</b><span>cambios gratis</span></div><div><b>${modOn(g, "acc") ? accLeft(me) : "—"}</b><span>acusaciones</span></div></div>
@@ -187,6 +209,7 @@ function mainView() {
       ${modOn(g, "acc") ? accHTML() : ""}
       ${modOn(g, "shop") ? `<details class="panel" data-k="shop"><summary>🛒 Black Market · ${totalCr(me)} créditos</summary>${shopHTML()}</details>` : ""}
       <details class="panel" data-k="inv"><summary>🎒 Inventario · ${(me.inv || []).filter(i => i.state !== "used" && !(me.gmUsed || []).includes(i.id)).length}</summary>${invHTML()}</details>
+      <details class="panel" data-k="howto"><summary>📖 Cómo se juega</summary>${howtoHTML(g)}</details>
       <details class="panel" data-k="hist"><summary>Mi historial</summary>${histHTML(me)}${(me.tx || []).length ? `<h3>Movimientos de créditos</h3><ul class="hist">${me.tx.slice().reverse().map(t => `<li><span>${esc(t.what)}</span><span class="${t.cr > 0 ? "plus" : t.cr < 0 ? "minus" : ""}">${t.cr > 0 ? "+" : ""}${t.cr} cr</span></li>`).join("")}</ul>` : ""}</details>`;
   }
   // ----- sección pública: reglas, títulos, actividad -----
@@ -454,31 +477,46 @@ function mainView() {
   }
 
   // ----- avisos discretos -----
+  // En la pestaña Game Master los avisos personales no abren ventanas: solo aparece una barra para verlos en «Mi expediente».
   function notify() {
     if ($(".modal") || g.status !== "play") return;
+    const quiet = isGM && tab === "gm", hit = notifyCore(quiet);
+    if (!quiet) return;
+    const old = $("#gmNote"); if (old) old.remove();
+    const tb = $('[data-tab="me"]'); if (tb) tb.textContent = "Mi expediente" + (hit ? " · 📩" : "");
+    if (!hit) return;
+    const bar = document.createElement("button"); bar.type = "button"; bar.id = "gmNote"; bar.className = "notebar"; bar.textContent = "📩 Tienes un aviso nuevo en tu expediente · Ver";
+    bar.onclick = () => { tab = "me"; ls.set("sm-tab", tab); render(); };
+    const tabs = $(".tabs"); if (tabs) tabs.after(bar);
+    if (!gmBuzzed.has(hit)) { gmBuzzed.add(hit); buzz(); }
+  }
+  const gmBuzzed = new Set();
+  function notifyCore(quiet) {
     const sk = k => "sm-seen:" + code + ":" + me.id + ":" + k;
-    const show = (key, val, title, body) => { if (ls.get(sk(key)) === val) return false; ls.set(sk(key), val); buzz(); modal(title, body, [{ label: "Entendido", primary: true }]); return true; };
-    const inv = myInvite(); if (inv && show("inv", inv.cid, "🤝 Invitación a cooperativa", `<p>Te invitan a una misión cooperativa con <b>${inv.members.filter(id => id !== me.id).map(id => esc(nameOf(id))).join(" y ")}</b>.</p><p class="small muted">Acepta o rechaza en tu expediente. Rechazar no cuesta nada.</p>`)) return;
+    const show = (key, val, title, body) => { if (ls.get(sk(key)) === val) return false; if (quiet) return key + ":" + val; ls.set(sk(key), val); buzz(); modal(title, body, [{ label: "Entendido", primary: true }]); return true; };
+    let h; const inv = myInvite(); if (inv && (h = show("inv", inv.cid, "🤝 Invitación a cooperativa", `<p>Te invitan a una misión cooperativa con <b>${inv.members.filter(id => id !== me.id).map(id => esc(nameOf(id))).join(" y ")}</b>.</p><p class="small muted">Acepta o rechaza en tu expediente. Rechazar no cuesta nada.</p>`))) return h;
     const m = me.mission && mById(g, me.mission.mid);
-    if (m && show("ind", inst(me.mission), "🕵️ Nueva misión individual", missionCard(g, m, "", { param: me.mission.param }))) return;
+    if (m && (h = show("ind", inst(me.mission), "🕵️ Nueva misión individual", missionCard(g, m, "", { param: me.mission.param })))) return h;
     const m2 = me.mission2 && mById(g, me.mission2.mid);
-    if (m2 && show("ind2", inst(me.mission2), "🕵️ Misión extra", missionCard(g, m2, "", { slot: "ind2" }))) return;
+    if (m2 && (h = show("ind2", inst(me.mission2), "🕵️ Misión extra", missionCard(g, m2, "", { slot: "ind2" })))) return h;
     const c = myCoop();
-    if (c) { const cm = mById(g, c.mid), ro = (c.roleOf || c.roles || {})[me.id]; if (show("coop", c.cid, "🤝 ¡Cooperativa en marcha!", `${missionCard(g, cm, `<p class="partners">Con: <b>${c.members.filter(id => id !== me.id).map(id => esc(nameOf(id))).join(" y ")}</b></p>${ro != null && cm.roles ? `<p class="role"><b>Tu parte:</b> ${esc(cm.roles[ro])}</p>` : ""}`, { role: ro })}<p class="muted small">Tienen ${cm.mins || 15} minutos. Tu misión individual sigue activa.</p>`)) return; }
+    if (c) { const cm = mById(g, c.mid), ro = (c.roleOf || c.roles || {})[me.id]; if ((h = show("coop", c.cid, "🤝 ¡Cooperativa en marcha!", `${missionCard(g, cm, `<p class="partners">Con: <b>${c.members.filter(id => id !== me.id).map(id => esc(nameOf(id))).join(" y ")}</b></p>${ro != null && cm.roles ? `<p class="role"><b>Tu parte:</b> ${esc(cm.roles[ro])}</p>` : ""}`, { role: ro })}<p class="muted small">Tienen ${cm.mins || 15} minutos. Tu misión individual sigue activa.</p>`))) return h; }
     const s = me.special && mById(g, me.special.mid);
-    if (s && show("spec", inst(me.special), "⭐ Misión especial", `${missionCard(g, s, "", { param: me.special.param })}<p class="muted small">Tienes ${s.mins || 15} minutos.</p>`)) return;
+    if (s && (h = show("spec", inst(me.special), "⭐ Misión especial", `${missionCard(g, s, "", { param: me.special.param })}<p class="muted small">Tienes ${s.mins || 15} minutos.</p>`))) return h;
     const myT = activeMasters(g).find(x => x.holder === me.id);
-    if (modOn(g, "master") && myT && show("master", myT.xid, `👑 Ahora eres ${esc(myT.name)}`, `<p>${esc(myT.instr)}</p>${myT.params ? `<p><b>Parámetros:</b> ${esc(myT.params)}</p>` : ""}<p class="small muted">Tu título es público durante ${Math.round((myT.until - myT.at) / 60000)} minutos.</p>`)) return;
+    if (modOn(g, "master") && myT && (h = show("master", myT.xid, `👑 Ahora eres ${esc(myT.name)}`, `<p>${esc(myT.instr)}</p>${myT.params ? `<p><b>Parámetros:</b> ${esc(myT.params)}</p>` : ""}<p class="small muted">Tu título es público durante ${Math.round((myT.until - myT.at) / 60000)} minutos.</p>`))) return h;
     const newR = activeRules(g).filter(r => r.at > (me.joinedAt || 0)).sort((a, b) => b.at - a.at)[0];
-    if (modOn(g, "rules") && newR && show("rule", newR.rid, `📜 Nueva regla global #${newR.num}`, `${ruleVis(g, me, newR, false).show ? `<p class="big">${esc(newR.text)}</p>` : ""}<p class="small muted">Vale para todos durante ${Math.round((newR.until - newR.at) / 60000)} minutos. Tienes ${newR.grace} segundos de gracia. Después ${esc(VIS_TXT[(newR.vis || {}).mode] || "")}${(newR.vis || {}).mode === "limited" ? ": la puedes consultar cada cierto tiempo en «Público»" : ""}.</p>`)) return;
-    const a = g.activity; if (modOn(g, "act") && a && show("act", a.aid, `🎲 Actividad: ${esc(a.name)}`, `<p>${esc(a.instr)}</p><p class="small">${a.parts.includes(me.id) ? "<b>¡Participas!</b>" : "No participas en esta."} Ganar +${a.reward} · Perder −${a.penalty}</p>`)) return;
+    if (modOn(g, "rules") && newR && (h = show("rule", newR.rid, `📜 Nueva regla global #${newR.num}`, `${ruleVis(g, me, newR, false).show ? `<p class="big">${esc(newR.text)}</p>` : ""}<p class="small muted">Vale para todos durante ${Math.round((newR.until - newR.at) / 60000)} minutos. Tienes ${newR.grace} segundos de gracia. Después ${esc(VIS_TXT[(newR.vis || {}).mode] || "")}${(newR.vis || {}).mode === "limited" ? ": la puedes consultar cada cierto tiempo en «Público»" : ""}.</p>`))) return h;
+    const a = g.activity; if (modOn(g, "act") && a && (h = show("act", a.aid, `🎲 Actividad: ${esc(a.name)}`, `<p>${esc(a.instr)}</p><p class="small">${a.parts.includes(me.id) ? "<b>¡Participas!</b>" : "No participas en esta."} Ganar +${a.reward} · Perder −${a.penalty}</p>`))) return h;
     const evs = (g.events || []).filter(e => e.at > (me.joinedAt || 0) - 60000), lastEv = evs[evs.length - 1];
-    if (modOn(g, "events") && lastEv && Date.now() - lastEv.at < 20 * 60000 && show("ev", lastEv.id, `⚡ Evento: ${esc(EVENTS[lastEv.type].name)}`, `<p>${esc(EVENTS[lastEv.type].desc)}${lastEv.until ? ` Dura ${Math.round((lastEv.until - lastEv.at) / 60000)} minutos.` : ""}</p>`)) return;
+    if (modOn(g, "events") && lastEv && Date.now() - lastEv.at < 20 * 60000 && (h = show("ev", lastEv.id, `⚡ Evento: ${esc(EVENTS[lastEv.type].name)}`, `<p>${esc(EVENTS[lastEv.type].desc)}${lastEv.until ? ` Dura ${Math.round((lastEv.until - lastEv.at) / 60000)} minutos.` : ""}</p>`))) return h;
     const seenN = ls.get(sk("notes")) || [], freshN = (me.notes || []).filter(n => !seenN.includes(n.id));
-    if (freshN.length) { ls.set(sk("notes"), (me.notes || []).map(n => n.id)); buzz(); return modal("📩 Mensaje de la agencia", freshN.map(n => `<p>${esc(n.txt)}</p>`).join(""), [{ label: "Entendido", primary: true }]); }
+    if (freshN.length && quiet) return "notes:" + freshN.map(n => n.id).join();
+    if (freshN.length) { ls.set(sk("notes"), (me.notes || []).map(n => n.id)); buzz(); modal("📩 Mensaje de la agencia", freshN.map(n => `<p>${esc(n.txt)}</p>`).join(""), [{ label: "Entendido", primary: true }]); return true; }
     const seenRes = ls.get(sk("res")) || [];
     const fresh = Object.entries(me.res || {}).filter(([id, v]) => !seenRes.includes(id) && !v.quiet);
     if (fresh.length) { ls.set(sk("res"), Object.keys(me.res || {})); fresh.forEach(([id, v]) => { const r = (me.reqs || []).find(x => x.id === id); const what = r ? ({ acc: "Tu acusación", claim: "Tu misión", power: "Tu compra", report: "Tu reporte", rulemaker: "Tu regla", freeskip: "Tu cambio", ruleview: "Tu consulta" }[r.t] || "Tu solicitud") : "Solicitud"; toast(`${what}: ${v.ok ? "✅" : "❌"} ${v.note}`); }); }
+    return false;
   }
   const buzz = () => { try { navigator.vibrate && navigator.vibrate(150); } catch (e) {} };
 
@@ -572,7 +610,10 @@ function mainView() {
         <div class="row"><label class="small">Minutos de Black Friday${numIn("bfMin", 10, 70)}</label><label class="small">Puntos de Última oportunidad${numIn("ulPts", 100, 80)}</label></div>
         ${(g.events || []).length ? `<ul class="hist">${g.events.slice().reverse().map(e => `<li><span>${esc(EVENTS[e.type].name)} · ${hhmm(e.at)}</span><span>${e.until ? (e.until > Date.now() ? "activo" : "terminó") : "aplicado"}</span></li>`).join("")}</ul>` : ""}</details>` : ""}
       <details class="panel" data-k="sim"><summary>🤖 Simulador</summary><p class="muted small">Agrega jugadores de prueba y usa «Jugar como» para ver su pantalla.</p>
-        <div class="row">${numIn("botN", 4, 60)}<button type="button" data-gm="bots">Agregar bots</button>${players.some(p => p.bot) ? `<button type="button" class="ghost" data-gm="nobots">Quitar bots</button>` : ""}</div></details>
+        <div class="row">${numIn("botN", 4, 60)}<button type="button" data-gm="bots">Agregar bots</button>${players.some(p => p.bot) ? `<button type="button" class="ghost" data-gm="nobots">Quitar bots</button>` : ""}</div>
+        <label class="check"><input type="checkbox" data-gmc="botAuto" ${g.botAuto ? "checked" : ""}><span><b>Bots automáticos:</b> reportan misiones, aceptan cooperativas, acusan, compran, consultan reglas y reportan infracciones solos, para que veas llegar solicitudes a tu panel.</span></label>
+        <label class="small">Ritmo de los bots<select data-gmv="botPace" style="width:auto">${opt("lento", "Lento", g.botPace || "normal")}${opt("normal", "Normal", g.botPace || "normal")}${opt("rapido", "Rápido", g.botPace || "normal")}</select></label>
+        <p class="muted small">Los bots solo actúan mientras tengas abierto tu panel en este celular. Tú sigues decidiendo todo: aprobar, rechazar, acusaciones correctas o no.</p></details>
       ${g.status === "play" ? `<section class="panel"><button type="button" class="danger wide" data-gm="end">🏁 Terminar partida y revelar resultados</button><button type="button" class="ghost" data-gm="review">Cerrar con revisión (congela acciones y espera las solicitudes pendientes)</button></section>` : ""}`;
   }
   function gmModsHTML() {
@@ -667,7 +708,7 @@ function mainView() {
     $$("[data-role]").forEach(s => s.onchange = () => { const [cid, pid] = s.dataset.role.split("|"), c = (g.coops || []).find(x => x.cid === cid); if (!c || s.value === "") return;
       const roleOf = { ...(c.roleOf || {}) }; Object.keys(roleOf).forEach(k => { if (roleOf[k] === +s.value && k !== pid) delete roleOf[k]; }); roleOf[pid] = +s.value; api.updateGame(GID(code), { coops: setCoop(g, cid, { roleOf }) }); });
     $$("[data-gmc]").forEach(c => c.onchange = () => api.updateGame(GID(code), { [c.dataset.gmc]: c.checked, ...(c.dataset.gmc === "coopAuto" && c.checked ? { lastCoopAt: Date.now() } : {}), ...(c.dataset.gmc === "specAuto" && c.checked ? { lastSpecAt: Date.now() } : {}) }));
-    $$("[data-gmv]").forEach(s => s.onchange = () => api.updateGame(GID(code), { [s.dataset.gmv]: s.value }).then(() => toast("Fase: " + PHASES[s.value])));
+    $$("[data-gmv]").forEach(s => s.onchange = () => api.updateGame(GID(code), { [s.dataset.gmv]: s.value }).then(() => toast(s.dataset.gmv === "phase" ? "Fase: " + PHASES[s.value] : "Guardado")));
     $$("[data-type]").forEach(s => s.onchange = () => api.updateGame(GID(code), { types: { ...(g.types || {}), [s.dataset.type]: s.value } }));
     $$("[data-cancel]").forEach(b => b.onclick = () => { const p = P(b.dataset.cancel); modal("¿Cancelar su misión?", `Se cancela la misión individual de ${esc(p.name)} sin penalización.`, [{ label: "No" }, { label: "Sí, cancelar", primary: true, fn: () => void api.updatePlayer(GID(code), p.id, { mission: null, hist: hpush(p, { mid: p.mission.mid, kind: "ind", res: "cancelada", pts: 0 }) }) }]); });
     $$("[data-adj]").forEach(b => b.onclick = () => { const [pid, what] = b.dataset.adj.split("|"), p = P(pid);
@@ -794,7 +835,7 @@ function mainView() {
   unsubs.push(api.watchPlayers(GID(code), l => { players = l.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0)); ld.p = true; render(); }));
   const tick = setInterval(() => {
     if (g && !gPaused(g)) $$("[data-ends]").forEach(el => el.textContent = fmtT(secsLeft(+el.dataset.ends)));
-    if (isGM && ld.g && ld.p && g) director(code, g, players);
+    if (isGM && ld.g && ld.p && g) { director(code, g, players); botPilot(code, g, players); }
     if (g && me && !$(".modal") && visSig() !== lastSig) render();
   }, 1000);
   unsubs.push(() => clearInterval(tick));

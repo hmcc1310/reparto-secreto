@@ -452,3 +452,66 @@ async function finishActivity(code, g, players, winners, losers, cancel) {
   await api.batch(GID(code), { activity: null, actLog: [...(g.actLog || []), { ...a, state: cancel ? "cancelada" : "terminada", winners, losers, endedAt: Date.now() }] }, pt);
   if (a.pauseClocks && gPaused(g)) { const fresh = await api.getGame(GID(code)); await setGlobalPause(code, fresh, players, false); }
 }
+
+// ---------- piloto automático de bots (simulador) ----------
+// Corre en el celular del Game Master. Cada 5 s, cada bot puede hacer una acción al azar como lo haría un jugador.
+const BOT_PACE = { lento: 0.04, normal: 0.1, rapido: 0.25 };
+const BOT_CHAT = ["¿Listos?", "Yo empiezo", "¡Casi lo logramos!", "Disimula 😅", "Ahora te toca", "¡Bien!"];
+const BOT_GUESS = ["quiere que alguien diga una palabra", "intenta que alguien se ría", "quiere que alguien le pregunte algo", "está tratando de que alguien cante", "quiere que alguien haga un gesto"];
+let botLast = 0;
+function botPilot(code, g, players) {
+  if (!g || !g.botAuto || !canAct(g) || Date.now() - botLast < 5000) return;
+  botLast = Date.now();
+  const p = BOT_PACE[g.botPace || "normal"] || 0.1, now = Date.now(), live = players.filter(x => !x.out);
+  players.filter(b => b.bot && !b.out).forEach(b => {
+    const up = patch => once(`bot|${b.id}`, () => api.updatePlayer(GID(code), b.id, patch));
+    const req = (r, extra = {}) => up({ ...extra, reqs: [...(b.reqs || []), { id: rid(8), at: now, ...r }] });
+    const pend = (t, k) => pendingReqs(b).some(r => r.t === t && (k == null || r.k === k));
+    const crSelf = b.crSelf == null ? START_CREDITS : b.crSelf;
+    // respuestas que no deben esperar: invitaciones y ofertas de título
+    const inv = (g.coops || []).find(c => c.state === "invite" && c.members.includes(b.id));
+    if (inv) {
+      const m = mById(g, inv.mid), choose = m.roleSel === "eleccion_unica_o_gm", resp = (b.coopResp || []).filter(r => r.cid === inv.cid);
+      const needs = !resp.some(r => r.accept === false) && (!(inv.accepted || {})[b.id] || (choose && (inv.roleOf || {})[b.id] == null));
+      if (needs && now - Math.max(0, ...resp.map(r => r.at)) > 4000) { // espera a que el director procese la respuesta anterior
+        const free = (m.roles || []).map((_, i) => i).filter(i => !Object.values(inv.roleOf || {}).includes(i));
+        if (!resp.length && rand(100) < 12) return up({ coopResp: [...(b.coopResp || []), { cid: inv.cid, accept: false, at: now }] });
+        return up({ coopResp: [...(b.coopResp || []), { cid: inv.cid, accept: true, role: choose && free.length ? free[rand(free.length)] : null, at: now }] });
+      }
+    }
+    const offer = activeMasters(g).find(x => x.offer && x.offer.to === b.id && !(b.masterResp || []).some(r => r.xid === x.xid && r.at >= x.offer.at));
+    if (offer) return up({ masterResp: [...(b.masterResp || []), { xid: offer.xid, accept: rand(100) < 70, at: now }] });
+    if (rand(1000) >= p * 1000) return;
+    const coop = (g.coops || []).find(c => c.state === "active" && c.members.includes(b.id));
+    const acts = [];
+    if (modOn(g, "secret")) {
+      if (b.mission && !pend("claim", "ind") && !pend("freeskip")) acts.push([6, () => req({ t: "claim", k: "ind", mid: b.mission.mid, inst: inst(b.mission) })]);
+      if (b.mission && freeSwaps(b) > 0 && !pend("claim", "ind")) acts.push([1, () => up({ mission: null, swapsUsed: (b.swapsUsed || 0) + 1, hist: hpush(b, { mid: b.mission.mid, kind: "ind", res: "cambiada", pts: 0 }) })]);
+      if (b.mission && !pend("freeskip") && !pend("claim", "ind")) acts.push([0.5, () => req({ t: "freeskip", k: "ind", mid: b.mission.mid, inst: inst(b.mission), reason: "Falta de material" })]);
+      const trk = b.mission && (mById(g, b.mission.mid) || {}).trk; if (trk && trk.target) { const k = inst(b.mission), cur = (b.prog || {})[k] || { n: 0, log: [] }; acts.push([3, () => up({ prog: { ...(b.prog || {}), [k]: { ...cur, n: (cur.n || 0) + 1, log: [...(cur.log || []), { d: 1, at: now }].slice(-40) } } })]); }
+      if (coop && !players.some(x => coop.members.includes(x.id) && pendingReqs(x).some(r => r.t === "claim" && r.cid === coop.cid))) acts.push([3, () => req({ t: "claim", k: "coop", cid: coop.cid })]);
+      if (coop) acts.push([2, () => up({ chat: [...(b.chat || []), { id: rid(6), cid: coop.cid, txt: BOT_CHAT[rand(BOT_CHAT.length)], at: now }].slice(-60) })]);
+      if (b.special && !pend("claim", "spec")) acts.push([4, () => req({ t: "claim", k: "spec", mid: b.special.mid, inst: inst(b.special) })]);
+    }
+    if (modOn(g, "acc") && accLeft(b) > 0 && !evNow(g, "tregua")) {
+      const targets = live.filter(x => x.id !== b.id && (x.mission || x.special));
+      if (targets.length) acts.push([2, () => { const T = targets[rand(targets.length)], tc = (g.coops || []).find(c => c.state === "active" && c.members.includes(T.id) && !c.members.includes(b.id)), snap = [];
+        if (T.mission) snap.push({ slot: "ind", mid: T.mission.mid, inst: inst(T.mission) }); if (T.mission2) snap.push({ slot: "ind2", mid: T.mission2.mid, inst: inst(T.mission2) });
+        if (tc) snap.push({ slot: "coop", mid: tc.mid, inst: tc.cid }); if (T.special) snap.push({ slot: "spec", mid: T.special.mid, inst: inst(T.special) });
+        const right = rand(100) < 40 && snap.length ? mById(g, snap[0].mid) : null; // a veces adivina de verdad
+        return up({ accUsed: (b.accUsed || 0) + 1, reqs: [...(b.reqs || []), { id: rid(8), at: now, t: "acc", target: T.id, text: right ? right.obj.slice(0, 120) : BOT_GUESS[rand(BOT_GUESS.length)], why: "Se comporta raro (bot)", snap }] }); }]);
+    }
+    if (modLive(g, "shop")) {
+      const cheap = POWERS.filter(pw => ["segunda", "seguro", "shield", "menu"].includes(pw.id) && shopAvail(g, pw) && totalCr(b) >= priceNow(g, pw.id));
+      if (cheap.length) acts.push([1, () => { const pw = cheap[rand(cheap.length)], price = priceNow(g, pw.id);
+        return up({ crSelf: crSelf - price, tx: [...(b.tx || []), { id: rid(8), at: now, type: "buy", pw: pw.id, what: `Compra: ${pw.name}`, cr: -price }], inv: [...(b.inv || []), { id: rid(8), pw: pw.id, state: pw.id === "menu" ? "active" : "owned", at: now }] }); }]);
+    }
+    if (modLive(g, "rules")) {
+      activeRules(g).forEach(r => { const v = ruleVis(g, b, r, false, now); if (v.canConsult) acts.push([1, () => up({ ruleViews: { ...(b.ruleViews || {}), [r.rid]: now } })]); });
+      const rr = activeRules(g).filter(r => !inGrace(r, now)), last = Math.max(0, ...(b.reqs || []).filter(r => r.t === "report").map(r => r.at));
+      if (rr.length && now - last > Math.max(60, cfg(g, "report.cooldown")) * 1000) acts.push([0.7, () => { const r = rr[rand(rr.length)], others = live.filter(x => x.id !== b.id), T = others[rand(others.length)]; if (!T) return; return req({ t: "report", kind: "rule", ref: r.rid, target: T.id, text: "Lo vi romper la regla (bot)" }); }]);
+    }
+    if (!acts.length) return;
+    const pick = weightedPick(acts, a => a[0]); pick[1]();
+  });
+}

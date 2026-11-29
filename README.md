@@ -17,5 +17,7 @@ Segundo juego: https://hmcc1310.github.io/reparto-secreto/misiones/
 - `misiones/engine.js`: lo que corre en el celular del Game Master (director cada segundo, invitaciones a cooperativas, validaciones, poderes, reglas, títulos, actividades, pausa global y fin de partida).
 - `misiones/ui.js`: pantallas del jugador, panel del Game Master (Solicitudes, Partida, Módulos, Ajustes) y resultados.
 
+Simulador: en Partida → Simulador se agregan bots y, con «Bots automáticos», juegan solos (reportan, aceptan cooperativas, acusan, compran, consultan y reportan reglas) mientras el panel del Game Master esté abierto. La guía «Cómo se juega» aparece en el inicio, en la sala de espera y en el expediente.
+
 Sin servidor: la visibilidad limitada de las reglas se respeta en pantalla y los enfriamientos de cada jugador se guardan en Firestore (sobreviven a recargar), pero el texto de la regla sí llega al celular.
 - Las partidas se guardan en `games/SM-<código>`; el celular del Game Master dirige la partida.
