@@ -515,3 +515,21 @@ function botPilot(code, g, players) {
     const pick = weightedPick(acts, a => a[0]); pick[1]();
   });
 }
+
+// ---------- quitar a un jugador (entradas repetidas, alguien que se fue) ----------
+// Cancela sin castigo lo que tenía en común con otros: cooperativas, invitaciones, títulos y su lugar en la actividad.
+async function removeAgent(code, g, players, pid) {
+  const now = Date.now(), gp = {}, pt = {};
+  const mine = (g.coops || []).filter(c => (c.state === "active" || c.state === "invite") && c.members.includes(pid));
+  if (mine.length) {
+    gp.coops = (g.coops || []).map(c => mine.includes(c) ? { ...c, state: "cancelada" } : c);
+    gp.used = (g.used || []).filter(m => !mine.some(c => c.state === "invite" && c.mid === m));
+    mine.forEach(c => c.members.filter(id => id !== pid).forEach(id => { const q = players.find(x => x.id === id); if (!q) return;
+      pt[id] = { notes: [...((pt[id] || {}).notes || q.notes || []), { id: rid(6), txt: "Un compañero salió de la partida: tu cooperativa se canceló sin castigo." }], ...(c.state === "active" ? { hist: hpush(q, { mid: c.mid, kind: "coop", res: "cancelada", pts: 0 }) } : {}) }; }));
+  }
+  if (activeMasters(g).some(x => x.holder === pid || (x.offer && x.offer.to === pid))) gp.masters = (g.masters || []).map(x => x.state === "active" && x.holder === pid ? { ...x, state: "terminado", endedAt: now } : x.offer && x.offer.to === pid ? { ...x, offer: null } : x);
+  if (g.activity && g.activity.parts.includes(pid)) gp.activity = { ...g.activity, parts: g.activity.parts.filter(id => id !== pid) };
+  if ((g.masterProps || []).some(x => x.holder === pid)) gp.masterProps = g.masterProps.filter(x => x.holder !== pid);
+  if (Object.keys(gp).length || Object.keys(pt).length) await api.batch(GID(code), Object.keys(gp).length ? gp : null, pt);
+  await api.removePlayer(GID(code), pid);
+}

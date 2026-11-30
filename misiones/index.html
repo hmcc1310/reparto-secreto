@@ -124,6 +124,21 @@ function shuffle(arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0;
 function rid(n = 16) { const ch = "abcdefghijkmnpqrstuvwxyz23456789"; let s = ""; for (let i = 0; i < n; i++) s += ch[rand(ch.length)]; return s; }
 function newCode() { const ch = "ABCDEFGHJKLMNPQRSTUVWXYZ"; let s = ""; for (let i = 0; i < 4; i++) s += ch[rand(ch.length)]; return s; }
 const norm = s => String(s).trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+// Nombres repetidos: se comparan sin mayúsculas, acentos ni espacios dobles.
+const nameKey = s => norm(s).replace(/\s+/g, " ");
+// Entra a la partida sin duplicar: si dos entradas con el mismo nombre se cruzan (doble toque, internet lento
+// o dos celulares a la vez), se queda la primera y la repetida se borra sola.
+async function joinOnce(code, name, make) {
+  const before = await api.listPlayers(code);
+  const dup = before.find(p => !p.bot && nameKey(p.name) === nameKey(name));
+  if (dup) return { dup };
+  const pid = await api.addPlayer(code, make());
+  const same = (await api.listPlayers(code)).filter(p => !p.bot && nameKey(p.name) === nameKey(name))
+    .sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0) || (a.id < b.id ? -1 : 1));
+  if (same.length > 1 && same[0].id !== pid) { await api.removePlayer(code, pid).catch(() => {}); return { pid: same[0].id, merged: true }; }
+  return { pid };
+}
 const ls = {
   get(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } },
   set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -202,9 +217,9 @@ let api;
 try { api = window.FIREBASE_CONFIG && window.firebase ? firebaseApi(window.FIREBASE_CONFIG) : localApi(); }
 catch (e) { console.error(e); api = localApi(); }
 </script>
-<script src="data.js?v=6"></script>
-<script src="core.js?v=6"></script>
-<script src="engine.js?v=6"></script>
-<script src="ui.js?v=6"></script>
+<script src="data.js?v=7"></script>
+<script src="core.js?v=7"></script>
+<script src="engine.js?v=7"></script>
+<script src="ui.js?v=7"></script>
 </body>
 </html>

@@ -126,8 +126,12 @@ async function joinView(code) {
   $("#back").onclick = () => go(home);
   $$("[data-pid]").forEach(b => b.onclick = () => { ls.set("sm-player", { code, pid: b.dataset.pid }); go(mainView); });
   $("#f").onsubmit = async e => { e.preventDefault(); const name = $("#name").value.trim(); if (!name) return $("#err").textContent = "Escribe tu nombre.";
-    const now = await api.listPlayers(GID(code)); if (now.some(p => norm(p.name) === norm(name))) return $("#err").textContent = "Ese nombre ya está. Si eres tú, tócalo arriba.";
-    const pid = await api.addPlayer(GID(code), newPlayer(name)); ls.set("sm-player", { code, pid }); go(mainView); };
+    const btn = $("#f [type=submit]"); if (btn.disabled) return; btn.disabled = true;
+    try {
+      const r = await joinOnce(GID(code), name, () => newPlayer(name));
+      if (r.dup) return $("#err").textContent = "Ese nombre ya está. Si eres tú, tócalo arriba; si no, usa otro (por ejemplo, con tu apellido).";
+      ls.set("sm-player", { code, pid: r.pid }); go(mainView);
+    } finally { btn.disabled = false; } };
 }
 
 // ---------- pequeños ayudantes de formularios ----------
@@ -600,9 +604,9 @@ function mainView() {
     return `<section class="panel"><h2>Fase de la velada</h2><select data-gmv="phase">${Object.entries(PHASES).map(([k, l]) => opt(k, l, g.phase || "cualquiera")).join("")}</select>
         <p class="muted small">Solo se asignan automáticamente las misiones que corresponden a esta fase.</p></section>
       <section class="panel"><div class="phead"><h2>Agentes</h2><button type="button" class="ghost" data-gm="pts">${showPts ? "Ocultar saldos" : "Ver saldos"}</button></div>
-        <ul class="plist">${players.map(p => { const c = activeCoop(g, p.id); return `<li><div style="min-width:0"><div class="nm">${esc(p.name)}${p.id === g.gmPid ? " (GM)" : ""}${p.bot ? " 🤖" : ""}${p.out ? " (fuera)" : ""}</div>
+        <ul class="plist">${players.map(p => { const c = activeCoop(g, p.id); return `<li><div style="min-width:0"><div class="nm">${esc(p.name)}${p.id === g.gmPid ? " (GM)" : ""}${p.bot ? " 🤖" : ""}${p.out ? " (fuera)" : ""}${players.some(q => q.id !== p.id && nameKey(q.name) === nameKey(p.name)) ? ` <span class="pend small">⚠️ nombre repetido</span>` : ""}</div>
           <div class="rl">${p.mission ? "Individual" : "Sin individual"}${p.mission2 ? " · extra" : ""}${c ? (c.state === "invite" ? " · invitado" : " · cooperativa") : ""}${p.special ? " · especial" : ""}${activeMasters(g).some(x => x.holder === p.id) ? " · 👑" : ""}${showPts ? ` · <b>${totalPts(p)} pts · ${totalCr(p)} cr</b>` : ""}</div></div>
-          <div class="row">${p.mission ? `<button type="button" class="ghost small" data-cancel="${esc(p.id)}">Cancelar misión</button>` : ""}${showPts ? `<button type="button" class="ghost small" data-adj="${esc(p.id)}|pts">± pts</button><button type="button" class="ghost small" data-adj="${esc(p.id)}|cr">± cr</button>` : ""}${p.bot ? `<a class="btn small" href="${esc(asLink(code, p.id))}" target="_blank" rel="noopener">Jugar como</a>` : ""}</div></li>`; }).join("")}</ul>
+          <div class="row">${p.mission ? `<button type="button" class="ghost small" data-cancel="${esc(p.id)}">Cancelar misión</button>` : ""}${showPts ? `<button type="button" class="ghost small" data-adj="${esc(p.id)}|pts">± pts</button><button type="button" class="ghost small" data-adj="${esc(p.id)}|cr">± cr</button>` : ""}${p.bot ? `<a class="btn small" href="${esc(asLink(code, p.id))}" target="_blank" rel="noopener">Jugar como</a>` : ""}${p.id !== g.gmPid ? `<button type="button" class="ghost small" data-kick="${esc(p.id)}" aria-label="Quitar a ${esc(p.name)}">✕ Quitar</button>` : ""}</div></li>`; }).join("")}</ul>
         ${showPts ? `<details data-k="tx"><summary class="small">Movimientos de créditos de todos</summary><ul class="hist">${players.flatMap(p => (p.tx || []).map(t => ({ ...t, who: p.name }))).sort((a, b) => b.at - a.at).slice(0, 60).map(t => `<li><span>${hhmm(t.at)} · ${esc(t.who)}: ${esc(t.what)}</span><span>${t.cr > 0 ? "+" : ""}${t.cr} cr</span></li>`).join("")}</ul></details>` : ""}</section>
       ${modOn(g, "secret") ? `<section class="panel"><h2>Asignación</h2>
         <label class="check"><input type="checkbox" data-gmc="autoAssign" ${g.autoAssign ? "checked" : ""}><span>Asignar misiones individuales automáticamente</span></label>
@@ -725,6 +729,10 @@ function mainView() {
     $$("[data-gmc]").forEach(c => c.onchange = () => api.updateGame(GID(code), { [c.dataset.gmc]: c.checked, ...(c.dataset.gmc === "coopAuto" && c.checked ? { lastCoopAt: Date.now() } : {}), ...(c.dataset.gmc === "specAuto" && c.checked ? { lastSpecAt: Date.now() } : {}) }));
     $$("[data-gmv]").forEach(s => s.onchange = () => api.updateGame(GID(code), { [s.dataset.gmv]: s.value }).then(() => toast(s.dataset.gmv === "phase" ? "Fase: " + PHASES[s.value] : "Guardado")));
     $$("[data-type]").forEach(s => s.onchange = () => api.updateGame(GID(code), { types: { ...(g.types || {}), [s.dataset.type]: s.value } }));
+    $$("[data-kick]").forEach(b => b.onclick = () => { const p = P(b.dataset.kick); if (!p) return;
+      const busyTxt = [p.mission && "una misión", activeCoop(g, p.id) && "una cooperativa", activeMasters(g).some(x => x.holder === p.id) && "un título"].filter(Boolean).join(", ");
+      modal(`¿Quitar a ${esc(p.name)}?`, `<p>Se borra de la partida con sus puntos y su historial.${busyTxt ? ` Tenía ${busyTxt}: se cancela sin castigo para nadie.` : ""}</p><p class="small muted">Si era una entrada repetida, la persona sigue jugando con la otra.</p>`,
+        [{ label: "Cancelar" }, { label: "Sí, quitar", primary: true, fn: () => void removeAgent(code, g, players, p.id).then(() => toast(`${p.name} ya no está en la partida`)) }]); });
     $$("[data-cancel]").forEach(b => b.onclick = () => { const p = P(b.dataset.cancel); modal("¿Cancelar su misión?", `Se cancela la misión individual de ${esc(p.name)} sin penalización.`, [{ label: "No" }, { label: "Sí, cancelar", primary: true, fn: () => void api.updatePlayer(GID(code), p.id, { mission: null, hist: hpush(p, { mid: p.mission.mid, kind: "ind", res: "cancelada", pts: 0 }) }) }]); });
     $$("[data-adj]").forEach(b => b.onclick = () => { const [pid, what] = b.dataset.adj.split("|"), p = P(pid);
       const v = prompt(`Ajustar ${what === "pts" ? "puntos" : "créditos"} de ${p.name} (ej. 50 o -50):`); const n = parseInt(v, 10); if (!n) return;

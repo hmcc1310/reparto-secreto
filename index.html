@@ -622,6 +622,21 @@ function shuffle(arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0;
 function rid(n = 16) { const ch = "abcdefghijkmnpqrstuvwxyz23456789"; let s = ""; for (let i = 0; i < n; i++) s += ch[rand(ch.length)]; return s; }
 function newCode() { const ch = "ABCDEFGHJKLMNPQRSTUVWXYZ"; let s = ""; for (let i = 0; i < 4; i++) s += ch[rand(ch.length)]; return s; }
 const norm = s => String(s).trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+// Nombres repetidos: se comparan sin mayúsculas, acentos ni espacios dobles.
+const nameKey = s => norm(s).replace(/\s+/g, " ");
+// Entra a la partida sin duplicar: si dos entradas con el mismo nombre se cruzan (doble toque, internet lento
+// o dos celulares a la vez), se queda la primera y la repetida se borra sola.
+async function joinOnce(code, name, make) {
+  const before = await api.listPlayers(code);
+  const dup = before.find(p => !p.bot && nameKey(p.name) === nameKey(name));
+  if (dup) return { dup };
+  const pid = await api.addPlayer(code, make());
+  const same = (await api.listPlayers(code)).filter(p => !p.bot && nameKey(p.name) === nameKey(name))
+    .sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0) || (a.id < b.id ? -1 : 1));
+  if (same.length > 1 && same[0].id !== pid) { await api.removePlayer(code, pid).catch(() => {}); return { pid: same[0].id, merged: true }; }
+  return { pid };
+}
 const ls = {
   get(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } },
   set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -990,7 +1005,7 @@ Object.entries(MORE_COND).forEach(([k, c]) => { EN_COND[k] = c.en; });
     "Dar mi carta (Informante o Juez)": "Give my card (Informer or Judge)", "Dar tu carta: solo funciona si quien escribe el código es Informante o Juez.": "Give your card: it only works if whoever types the code is an Informer or Judge.",
     "No se pudo: solo el Juez, o el Informante del color contrario, puede recibir esa carta.": "It didn't work: only the Judge, or the Informer of the opposite color, can receive that card.", "Te quedaste con su carta.": "You kept their card.", "Saliste del juego": "You left the game", "🕵️ Otro juego:": "🕵️ Another game:", "🤖 Simulador": "🤖 Simulator", "Para probar sin gente: agrega jugadores de mentira. Para la página son jugadores normales (reciben carta, cuarto, pueden ser líderes o rehenes). Con «Jugar como» abres una pestaña viendo lo que ve ese jugador y haces lo que haría él.": "To test without people: add fake players. For the page they're normal players (they get a card, a room, can be leaders or hostages). With “Play as” you open a tab seeing what that player sees and do what they would do.",
     "Agregar bots": "Add bots", "Quitar todos los bots": "Remove all bots", "Piloto automático: los bots que no controles eligen rehenes cuando se acaba el tiempo, aceptan el liderazgo y responden sus preguntas del final": "Autopilot: bots you don't control pick hostages when time runs out, accept leadership and answer their end questions",
-    "Jugar como": "Play as", "Sin cuarto": "No room", "¿Quitar todos los bots?": "Remove all bots?", "Se borran todos los jugadores de prueba de esta partida.": "All test players in this game are deleted.", "Sí, quitar": "Yes, remove", "Bots quitados": "Bots removed",
+    "Jugar como": "Play as", "Sin cuarto": "No room", "¿Quitar todos los bots?": "Remove all bots?", "Se borran todos los jugadores de prueba de esta partida.": "All test players in this game are deleted.", "Sí, quitar": "Yes, remove", "Se borra de la partida. Si era una entrada repetida, la persona sigue jugando con la otra.": "They're removed from the game. If it was a duplicate entry, the person keeps playing with the other one.", "Bots quitados": "Bots removed",
     "Estás jugando como": "You're playing as", "(simulador). Cambia de pestaña para volver a tu panel o a otro jugador.": "(simulator). Switch tabs to go back to your panel or another player.", "Toca una carta para ver qué hace.": "Tap a card to see what it does.", "👑 Nuevo líder": "👑 New leader", "ahora es líder del Cuarto 1.": "is now leader of Room 1.", "ahora es líder del Cuarto 2.": "is now leader of Room 2.", "Esperando acción de:": "Waiting for action from:", "En cuanto respondan, a todos les sale la cuenta regresiva y el resultado.": "As soon as they answer, everyone gets the countdown and the result.", "Calculando el resultado…": "Calculating the result…", "Revelando el resultado": "Revealing the result", "Revelar ya, sin esperar": "Reveal now, without waiting", "Revelar a todo el cuarto": "Reveal to the whole room", "Dejar de revelar a todos": "Stop revealing to everyone", "Tu carta ya se ve en el panel del cuarto": "Your card now shows in the room panel",
     "Perdiste tu poder: tardaste más de 5 minutos en terminar una ronda.": "You lost your power: you took more than 5 minutes to end a round.", "Úsalo mientras corre el reloj de una ronda.": "Use it while a round's clock is running.",
     "Ya pasaron más de 5 minutos: perdiste el poder.": "More than 5 minutes have passed: you lost the power.", "¡Se acabó el tiempo! (te revelas a todos)": "Time is up! (you reveal to everyone)",
@@ -1016,6 +1031,7 @@ Object.entries(MORE_COND).forEach(([k, c]) => { EN_COND[k] = c.en; });
   });
   I18N_RE.push(
     [/^https?:\/\/\S+$/, s => s], [/^[A-Z]{4}$/, s => s],
+    [/^¿Quitar a (.+)\?$/, "Remove $1?"],
     [/^\((\d+) cartas más de la guía ampliada: Alienígena, Vampiro, Ninja, Rey y Dragón…\)$/, "($1 more cards from the extended guide: Alien, Vampire, Ninja, King and Dragon…)"],
     [/^Estás en el Cuarto (\d)$/, "You're in Room $1"], [/^(\d+) personas$/, "$1 people"], [/^(.+) \(tú\)$/, "$1 (you)"],
     [/^(\d+) de (\d+) votos para ser líder$/, "$1 of $2 votes to become leader"], [/^(\d+) de (\d+) votos$/, "$1 of $2 votes"],
@@ -1388,10 +1404,12 @@ async function joinView(code) {
       e.preventDefault();
       const name = $("#name").value.trim();
       if (!name) return $("#err").textContent = "Escribe tu nombre.";
-      const now = await api.listPlayers(code);
-      if (now.some(p => norm(p.name) === norm(name))) return $("#err").textContent = "Ese nombre ya está en la partida. Si eres tú, tócalo en la lista de arriba; si no, usa otro nombre (por ejemplo, con tu apellido).";
-      const pid = await api.addPlayer(code, { name: name.slice(0, 24), joinedAt: Date.now(), card: null, round: 0, acq: [], cured: [], paraUsed: false });
-      enter({ id: pid, name });
+      const btn = $("#f [type=submit]"); if (btn.disabled) return; btn.disabled = true;
+      try {
+        const r = await joinOnce(code, name, () => ({ name: name.slice(0, 24), joinedAt: Date.now(), card: null, round: 0, acq: [], cured: [], paraUsed: false }));
+        if (r.dup) return $("#err").textContent = "Ese nombre ya está en la partida. Si eres tú, tócalo en la lista de arriba; si no, usa otro nombre (por ejemplo, con tu apellido).";
+        enter({ id: r.pid, name });
+      } finally { btn.disabled = false; }
     };
   };
   render();
@@ -2587,7 +2605,8 @@ function hostLobby() {
     $("#home").onclick = () => go(home);
     $("#edit").onclick = () => go(hostSetup, code);
     const rv = $("#reveal"); if (rv) rv.onclick = () => { reveal = !reveal; render(); };
-    $$("[data-kick]").forEach(b => b.onclick = async () => { await api.removePlayer(code, b.dataset.kick); toast("Jugador quitado"); });
+    $$("[data-kick]").forEach(b => b.onclick = () => { const p = list.find(x => x.id === b.dataset.kick); const nm = p ? p.name : "este jugador";
+      modal(`¿Quitar a ${esc(nm)}?`, "Se borra de la partida. Si era una entrada repetida, la persona sigue jugando con la otra.", [{ label: "Cancelar" }, { label: "Sí, quitar", primary: true, fn: async () => { await api.removePlayer(code, b.dataset.kick); toast("Jugador quitado"); } }]); });
     $("#deal").onclick = async () => {
       const ids = list.map(p => p.id);
       const full = fillTo(S, ids.length + extraCards(S));
